@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_importar.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_importar.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0:
 #   13a — Consultas a usuarios migradas a get_usuarios() cacheada.
 #   13b — Consultas a marcas_historicas migradas a
@@ -424,7 +427,7 @@ def renderizar_tab_importar():
             f"1. Registros Válidos a Guardar en BD ({len(df_validos)})"
         )
         if not df_validos.empty:
-            st.dataframe(df_validos, use_container_width=True)
+            st.dataframe(df_validos, width="stretch")
         else:
             st.info("ℹ️ No hay registros nuevos válidos para insertar.")
 
@@ -432,7 +435,7 @@ def renderizar_tab_importar():
             f"2. Marcas Omitidas por Estar Duplicadas ({len(df_duplicados)})"
         )
         if not df_duplicados.empty:
-            st.dataframe(df_duplicados, use_container_width=True)
+            st.dataframe(df_duplicados, width="stretch")
         else:
             st.caption("No se detectaron marcas duplicadas.")
 
@@ -441,7 +444,7 @@ def renderizar_tab_importar():
             f"({len(df_no_encontrados)})"
         )
         if not df_no_encontrados.empty:
-            st.dataframe(df_no_encontrados, use_container_width=True)
+            st.dataframe(df_no_encontrados, width="stretch")
         else:
             st.caption(
                 "Todos los atletas del archivo coinciden con la plantilla."
