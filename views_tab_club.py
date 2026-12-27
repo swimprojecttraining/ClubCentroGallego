@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_club.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_club.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0:
 #   11a — Imports migrados a funciones get_* del cache v2.5.
 #   11b — Insert/update de usuarios invalida caché de usuarios.
@@ -132,7 +135,7 @@ def render_pre_alta_atleta(supabase, id_usuario_club):
     if st.button(
         "🚀 Registrar e Incorporar a la Nómina (Activo)",
         type="primary",
-        use_container_width=True,
+        width="stretch",
         key="btn_registrar_nomina",
     ):
         if (
@@ -347,7 +350,7 @@ def render_pre_alta_atleta(supabase, id_usuario_club):
                         if st.button(
                             "📩 Enviar Código",
                             key=f"btn_enviar_{row.get('id', idx)}",
-                            use_container_width=True,
+                            width="stretch",
                         ):
                             nombre_club = _nombre_club()
                             token_code = row.get("token", "")
@@ -512,7 +515,7 @@ def render_nominas_y_plantilla(id_usuario_club, supabase):
 
                 btn_guardar_ficha = st.form_submit_button(
                     "💾 Guardar Cambios en Ficha de Usuario",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
                 if btn_guardar_ficha:
@@ -644,7 +647,7 @@ def render_nominas_y_plantilla(id_usuario_club, supabase):
                 "Fecha Nac.", "Categoría", "Estatus",
             ]
             st.dataframe(
-                df_nad_disp, use_container_width=True, hide_index=True
+                df_nad_disp, width="stretch", hide_index=True
             )
 
     with tab_nomina_tecnica:
@@ -671,7 +674,7 @@ def render_nominas_y_plantilla(id_usuario_club, supabase):
                 "Correo Electrónico", "Teléfono", "Estatus",
             ]
             st.dataframe(
-                df_tec_disp, use_container_width=True, hide_index=True
+                df_tec_disp, width="stretch", hide_index=True
             )
 
 # === FIN ENTREGA 2/4 ===
@@ -956,7 +959,7 @@ def render_comunicados_y_correspondencia(supabase, id_usuario_club):
     if st.button(
         f"📄 Registrar en BD y Enviar PDF de {tipo_plantilla}",
         type="primary",
-        use_container_width=True,
+        width="stretch",
         key="btn_emitir_documento",
     ):
         if not correlativo or not destinatario or not asunto or not cuerpo:
@@ -1161,7 +1164,7 @@ def render_control_financiero(supabase):
         "Atleta", "Usuario", "Estado", "Monto ($)",
         "Fecha Pago", "N° Referencia", "Observaciones",
     ]
-    st.dataframe(df_display, use_container_width=True, hide_index=True)
+    st.dataframe(df_display, width="stretch", hide_index=True)
 
     st.markdown("---")
     with st.expander("📝 **Registrar / Actualizar Pago de Atleta**", expanded=False):
@@ -1203,7 +1206,7 @@ def render_control_financiero(supabase):
             obs_pago_val = st.text_input("Observaciones / Notas de pago:")
             btn_guardar_pago = st.form_submit_button(
                 "💾 Registrar Estatus Administrativo",
-                use_container_width=True,
+                width="stretch",
             )
 
             if btn_guardar_pago:
@@ -1333,7 +1336,7 @@ def render_respaldos(supabase):
 
             if st.button(
                 "🔍 Cargar Datos de Tabla",
-                use_container_width=True,
+                width="stretch",
                 key="btn_cargar_tabla_resp",
             ):
                 try:
@@ -1350,7 +1353,7 @@ def render_respaldos(supabase):
                             data=df_res_t.to_csv(index=False).encode("utf-8-sig"),
                             file_name=f"{tabla_sel_resp}_{datetime.date.today()}.csv",
                             mime="text/csv",
-                            use_container_width=True,
+                            width="stretch",
                             key=f"dl_tabla_{tabla_sel_resp}",
                         )
                     else:
@@ -1371,7 +1374,7 @@ def render_respaldos(supabase):
 
             if st.button(
                 "⚙️ Generar Backup Completo",
-                use_container_width=True,
+                width="stretch",
                 key="btn_generar_zip_bd",
             ):
                 with st.spinner("Generando archivo ZIP de la BD..."):
@@ -1388,7 +1391,7 @@ def render_respaldos(supabase):
                         file_name=f"Backup_BD_Club_{datetime.date.today()}.zip",
                         mime="application/zip",
                         type="primary",
-                        use_container_width=True,
+                        width="stretch",
                         key="dl_zip_bd_completa",
                     )
 
@@ -1429,7 +1432,7 @@ def render_respaldos(supabase):
 
                 if st.button(
                     "📄 Empaquetar Expediente",
-                    use_container_width=True,
+                    width="stretch",
                     key="btn_emp_exp_atleta",
                 ):
                     with st.spinner(
@@ -1453,7 +1456,7 @@ def render_respaldos(supabase):
                             ),
                             mime="application/zip",
                             type="primary",
-                            use_container_width=True,
+                            width="stretch",
                             key="dl_expediente_atleta",
                         )
             else:
