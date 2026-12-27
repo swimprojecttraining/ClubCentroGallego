@@ -544,7 +544,7 @@ def invalidar_toda_la_cache():
 # =============================================================================
 
 # --- Usuarios ---
-def obtener_nadadores_activos_cache():
+"""def obtener_nadadores_activos_cache():
     return get_usuarios(rol="Nadador", estatus="Activo")
 
 
@@ -594,7 +594,7 @@ def obtener_catalogo_competencias_cache():
 
 # --- Bitácora ---
 def obtener_bitacora_atleta_cache(atleta_id):
-    return get_bitacora_atleta(atleta_id)
+    return get_bitacora_atleta(atleta_id)"""
 
 
 # =============================================================================
