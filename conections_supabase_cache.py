@@ -1,10 +1,12 @@
 # -------------------------------------------------------------
 # CACHÉ INTELIGENTE PARA CONSULTAS A SUPABASE (OPTIMIZACIÓN DE RENDIMIENTO)
 # -------------------------------------------------------------
-# v2.6 — Fase 2: refactorización incremental
+# v2.7 — Fase 2: refactorización incremental
 # Última actualización: 2026-12-27
 #
 # CHANGELOG:
+#   v2.7 (2026-12-27) — [F2-47] Comentados 11 wrappers de compatibilidad
+#     (bloque triple-comilla). Sin consumidores activos.
 #   v2.6 (2026-12-27)
 #     - Inclusion de "fecha_competencia" en las consultas cache a la tabla marcas_historicas
 #
