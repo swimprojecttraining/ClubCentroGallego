@@ -41,7 +41,7 @@ from formulas_lib_funciones import (
     formatear_a_minutos,
     procesar_mejor_marca_historica,
     calcular_puntos_wa,
-    obtener_datos_hitos_atleta,
+#    obtener_datos_hitos_atleta,
     dibujar_lineas_referencia,
 )
 
