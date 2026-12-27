@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_calendario.py — v2.1 (Fase 1: refactorización incremental)
+# views_tab_calendario.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.1:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v2.0:
 #   10j — Fix: nombre de función corregido en las 3 ocurrencias
 #         (invalidar_cache_hitos_por_competencia → invalidar_cache_hitos).
@@ -138,7 +141,7 @@ def renderizar_tab_calendario():
                     "fecha_inicio",
                     "fecha_fin",
                 ]],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
             dict_comps = {
@@ -543,7 +546,7 @@ def renderizar_tab_calendario():
             ]
 
             if st.button(
-                "🚀 Generar Tabla para Inscripción", use_container_width=True
+                "🚀 Generar Tabla para Inscripción", width="stretch"
             ):
                 with st.spinner("Procesando marcas históricas..."):
                     try:
@@ -684,7 +687,7 @@ def renderizar_tab_calendario():
 
                     st.markdown("---")
                     st.markdown("#### 📄 Previsualización de Datos")
-                    st.dataframe(df_resultado, use_container_width=True)
+                    st.dataframe(df_resultado, width="stretch")
 
                     if formato_exportacion == "CSV (Excel)":
                         csv_data = df_resultado.to_csv(
@@ -695,7 +698,7 @@ def renderizar_tab_calendario():
                             data=csv_data,
                             file_name="nomina_inscripciones_campeonato.csv",
                             mime="text/csv",
-                            use_container_width=True,
+                            width="stretch",
                         )
                     else:
                         html_css = f"""
@@ -734,5 +737,5 @@ def renderizar_tab_calendario():
                             data=html_css.encode("utf-8"),
                             file_name="nomina_inscripcion_estilizada.html",
                             mime="text/html",
-                            use_container_width=True,
+                            width="stretch",
                         )
