@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_marcas.py — v2.1 (Fase 2: refactorización incremental)
+# views_tab_marcas.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.1:
+#   Inclusión de nueva columna y captación de fecha de competencia en tabla marcas_historicas para utilización futura: "fecha_competencia": ins_fecha_evento.isoformat(),
+#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -138,6 +141,7 @@ def renderizar_tabs_aisladas(
                                         "tiempo": float(ins_tiempo),
                                         "nota": ins_nota,
                                         "usuario_id": id_atleta_actual,
+                                        "fecha_competencia": ins_fecha_evento.isoformat(),
                                     }
                                     ctx_supabase_mar.table(
                                         "marcas_historicas"
