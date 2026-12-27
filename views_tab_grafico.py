@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_grafico.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_grafico.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0:
 #   4.1 — Eliminada la triple llamada a get_marcas_referencia. Ahora UNA
 #         sola query al inicio del render, reutilizada en todo el cuerpo.
@@ -376,7 +379,7 @@ def renderizar_tab_grafico(datos_sidebar):
             )
             ax.set_axisbelow(True)
             ax.legend(loc="upper right", fontsize=8, framealpha=0.8)
-            st.pyplot(fig, use_container_width=True)
+            st.pyplot(fig, width="stretch")
         else:
             st.info(
                 f"Ninguno de los atletas seleccionados tiene marcas "
@@ -793,7 +796,7 @@ def renderizar_tab_grafico(datos_sidebar):
                 )
                 estilizar_tabla_nativo(mpl_table2)
 
-        st.pyplot(fig, use_container_width=True)
+        st.pyplot(fig, width="stretch")
 
     # =====================================================================
     # 6. CENTRO DE EXPORTACIÓN
