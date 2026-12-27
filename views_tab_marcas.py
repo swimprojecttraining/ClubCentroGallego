@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_marcas.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_marcas.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0:
 #   7a — Imports migrados a funciones get_* (con wrappers de compatibilidad).
 #   7b — Reemplazo de st.cache_data.clear() por invalidar_cache_marcas().
@@ -198,7 +201,7 @@ def renderizar_tabs_aisladas(
 
                         st.dataframe(
                             df_visual[["edad", "tiempo", "nota"]],
-                            use_container_width=True,
+                            width="stretch",
                             hide_index=True,
                         )
                     else:
