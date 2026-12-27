@@ -1,10 +1,13 @@
 # -------------------------------------------------------------
 # CACHÉ INTELIGENTE PARA CONSULTAS A SUPABASE (OPTIMIZACIÓN DE RENDIMIENTO)
 # -------------------------------------------------------------
-# v2.5 — Fase 1: refactorización incremental
-# Última actualización: 2026-10-12
+# v2.6 — Fase 2: refactorización incremental
+# Última actualización: 2026-12-27
 #
 # CHANGELOG:
+#   v2.6 (2026-12-27)
+#     - Inclusion de "fecha_competencia" en las consultas cache a la tabla maracs_historicas
+#
 #   v2.5 (2026-10-12) — Adiciones para views_tab_club.py:
 #     - Nueva función get_invitaciones_pendientes()
 #     - Nueva función get_pagos_por_temporada(temporada)
@@ -150,7 +153,7 @@ def get_atletas_asignados(entrenador_id: int) -> list[int]:
 def get_marcas_historicas(
     usuario_id: int,
     prueba: str | None = None,
-    columnas: str = "id, prueba, edad, tiempo, nota",
+    columnas: str = "id, prueba, edad, tiempo, nota, fecha_competencia",
 ) -> list[dict]:
     if not usuario_id:
         return []
@@ -174,7 +177,7 @@ def get_marcas_historicas_bulk(usuario_ids: tuple, prueba: str) -> pd.DataFrame:
     try:
         res = (
             db.table("marcas_historicas")
-            .select("id, usuario_id, prueba, edad, tiempo, nota")
+            .select("id, usuario_id, prueba, edad, tiempo, nota, fecha_competencia")
             .in_("usuario_id", list(usuario_ids))
             .eq("prueba", prueba)
             .order("edad", desc=False)
@@ -194,7 +197,7 @@ def get_marcas_historicas_bulk_sin_prueba(usuario_ids: tuple) -> pd.DataFrame:
     try:
         res = (
             db.table("marcas_historicas")
-            .select("id, usuario_id, prueba, edad, tiempo, nota")
+            .select("id, usuario_id, prueba, edad, tiempo, nota, fecha_competencia")
             .in_("usuario_id", list(usuario_ids))
             .order("edad", desc=False)
             .execute()
