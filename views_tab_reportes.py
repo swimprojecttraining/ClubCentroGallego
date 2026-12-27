@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_reportes.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_reportes.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0 (v3.1):
 #   15a — Imports migrados a funciones get_* del cache v2.4.
 #   15b — plt.close() tras cada st.pyplot() para evitar memory leak.
@@ -494,7 +497,7 @@ def renderizar_tab_reportes(datos_sidebar=None):
                             f"auditoria_volumen_{nombre_atleta_safename}.csv"
                         ),
                         mime="text/csv",
-                        use_container_width=True,
+                        width="stretch",
                         key="btn_csv_volumen_rep",
                     )
 
@@ -760,7 +763,7 @@ def renderizar_tab_reportes(datos_sidebar=None):
                                 f"fisiologico_{nombre_atleta_safename}.csv"
                             ),
                             mime="text/csv",
-                            use_container_width=True,
+                            width="stretch",
                             key="btn_csv_fisio_rep",
                         )
 
