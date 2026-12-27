@@ -478,6 +478,7 @@ def renderizar_tab_importar():
                         st.success(
                             f"✅ **Importación completada.** Se insertaron "
                             f"**{len(validos_bd)}** marcas correctamente.\n\n"
+                            f"• Fecha de competencia registrada: **{fecha_inicio.isoformat()}**\n"
                             f"• Omitidas por duplicado: "
                             f"**{len(df_duplicados)}**\n"
                             f"• Omitidas por no estar en plantilla: "
