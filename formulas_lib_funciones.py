@@ -1,3 +1,7 @@
+#formulas_lib_funciones - version 2.1
+#CHANGELOG:
+#[F2-47] Comentadas desencriptar_credencial (C3), obtener_datos_hitos_atleta (C1), obtener_record_mundial_wa (C2)
+
 import hashlib
 import random
 import datetime
@@ -20,14 +24,14 @@ def hash_password(password: str) -> str:
     """Genera el hash SHA-256 de la contraseña para validación local."""
     return hashlib.sha256(password.encode()).hexdigest()
 
-def desencriptar_credencial(texto_cifrado: str, llave_maestra: str) -> str:
-    """Descifra en caliente las credenciales de Supabase usando AES-256."""
-    try:
-        fernet = Fernet(llave_maestra.encode())
-        return fernet.decrypt(texto_cifrado.encode()).decode()
-    except Exception as e:
-        st.error(f"Error crítico de descifrado de credenciales: {e}")
-        st.stop()
+#def desencriptar_credencial(texto_cifrado: str, llave_maestra: str) -> str:
+#    """Descifra en caliente las credenciales de Supabase usando AES-256."""
+#    try:
+#        fernet = Fernet(llave_maestra.encode())
+#        return fernet.decrypt(texto_cifrado.encode()).decode()
+#    except Exception as e:
+#        st.error(f"Error crítico de descifrado de credenciales: {e}")
+#        st.stop()
 # ==============================================================================
 # MÓDULO DE ENVÍO DE CORREOS SMTP (UBICADO AL PRINCIPIO DE LA LIBRERÍA)
 # ==============================================================================
@@ -165,23 +169,23 @@ def procesar_mejor_marca_historica(df_atleta):
                 
     return t0, T0, t_pb, T_pb
 
-@st.cache_data(show_spinner=False, ttl=600)
-def obtener_datos_hitos_atleta(nadador_id):
-    try:
-        supabase = st.session_state.get("supabase")
-        if not supabase: return None
-        
-        res_atleta = supabase.table("usuarios").select("fecha_nacimiento").eq("id", nadador_id).execute()
-        res_hitos = supabase.table("historial_hitos").select("*, catalogo_competencias(*)").eq("usuario_id", nadador_id).execute()            
-        
-        if res_atleta.data and res_atleta.data[0].get("fecha_nacimiento"):
-            return {
-                "fecha_nacimiento": res_atleta.data[0]["fecha_nacimiento"],
-                "hitos": res_hitos.data if res_hitos.data else []
-            }
-    except Exception as e:
-        print(f"Error interno en consulta cacheada de Supabase: {e}")
-    return None
+#@st.cache_data(show_spinner=False, ttl=600)
+#def obtener_datos_hitos_atleta(nadador_id):
+#    try:
+#        supabase = st.session_state.get("supabase")
+#        if not supabase: return None
+#        
+#        res_atleta = supabase.table("usuarios").select("fecha_nacimiento").eq("id", nadador_id).execute()
+#        res_hitos = supabase.table("historial_hitos").select("*, catalogo_competencias(*)").eq("usuario_id", nadador_id).execute()            
+#        
+#        if res_atleta.data and res_atleta.data[0].get("fecha_nacimiento"):
+#            return {
+#                "fecha_nacimiento": res_atleta.data[0]["fecha_nacimiento"],
+#                "hitos": res_hitos.data if res_hitos.data else []
+#            }
+#    except Exception as e:
+#        print(f"Error interno en consulta cacheada de Supabase: {e}")
+#    return None
 
 # -------------------------------------------------------------
 # CATEGORÍAS Y EDADES
@@ -486,16 +490,16 @@ def calcular_mirwald_offset(
     }
 
 
-def obtener_record_mundial_wa(prueba: str, genero: str) -> float:
-    """Consulta el récord mundial (m_wr) en 'marcas_referencia'."""
-    try:
-        supabase = st.session_state.get("supabase")
-        if not supabase: return 0.0
-        gen_db = "M" if str(genero).upper().startswith("M") else "F"
-        res = supabase.table("marcas_referencia").select("m_wr").eq("prueba", prueba).eq("genero", gen_db).limit(1).execute()
-        return float(res.data[0]["m_wr"]) if res.data and res.data[0].get("m_wr") else 0.0
-    except Exception:
-        return 0.0
+#def obtener_record_mundial_wa(prueba: str, genero: str) -> float:
+#    """Consulta el récord mundial (m_wr) en 'marcas_referencia'."""
+#    try:
+#        supabase = st.session_state.get("supabase")
+#        if not supabase: return 0.0
+#        gen_db = "M" if str(genero).upper().startswith("M") else "F"
+#        res = supabase.table("marcas_referencia").select("m_wr").eq("prueba", prueba).eq("genero", gen_db).limit(1).execute()
+#        return float(res.data[0]["m_wr"]) if res.data and res.data[0].get("m_wr") else 0.0
+#    except Exception:
+#        return 0.0
 
 
 def calcular_proyeccion_rendimiento_wa(
