@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_importar.py — v2.1 (Fase 2: refactorización incremental)
+# views_tab_importar.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   Inclusión de nueva columna y captación de fecha de competencia en tabla marcas_historicas para utilización futura: "fecha_competencia": ins_fecha_evento.isoformat(),
+#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -332,6 +335,7 @@ def procesar_y_clasificar_marcas(df_crudo, nombre_competencia, fecha_inicio_comp
                     "edad": edad_dec,
                     "tiempo": tiempo_sec,
                     "nota": nombre_competencia,
+                    "fecha_competencia": fecha_inicio_comp_obj.isoformat(),
                 })
                 lista_validos.append(registro_ui)
 
