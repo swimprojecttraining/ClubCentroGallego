@@ -127,7 +127,7 @@ def renderizar_tab_antropometria(datos_sidebar: dict):
                 notas = st.text_input("Observaciones / Notas", value="")
 
             btn_guardar = st.form_submit_button(
-                "💾 Guardar Evaluación", use_container_width=True
+                "💾 Guardar Evaluación", width="stretch"
             )
 
             if btn_guardar:
@@ -424,7 +424,7 @@ def renderizar_tab_antropometria(datos_sidebar: dict):
                 margin=dict(l=20, r=20, t=50, b=20),
             )
 
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
         else:
             st.info(
                 f"No hay marcas registradas para la prueba **{prueba_sel}**."
