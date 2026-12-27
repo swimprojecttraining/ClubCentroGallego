@@ -1,6 +1,8 @@
 # =============================================================================
-# root_app.py — v2.0 (Fase 1: refactorización incremental)
+# root_app.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 # CAMBIOS vs v1.0:
 #   6b.1 — CSS global movido a views_styles.aplicar_estilos_root().
 #   6b.2 — CSS del candado movido a views_styles.aplicar_estilos_candado().
@@ -100,7 +102,7 @@ if not st.session_state["puente_validado"]:
         "🔒 **Acceso Denegado:** Debe iniciar sesión a través del Hub Central."
     )
     st.link_button(
-        "🔄 Ir al Hub Central", URL_HUB_CENTRAL, use_container_width=True
+        "🔄 Ir al Hub Central", URL_HUB_CENTRAL, width="stretch"
     )
     st.stop()
 
@@ -119,7 +121,7 @@ if not st.session_state["puente_validado"]:
     st.link_button(
         "🔄 Volver al Hub Central para Generar Nuevo Enlace",
         URL_HUB_CENTRAL,
-        use_container_width=True,
+        width="stretch",
     )
     st.stop()
 
