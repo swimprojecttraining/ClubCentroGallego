@@ -539,7 +539,8 @@ def renderizar_tab_importar():
                             f"📊 Resumen: {len(exitosos)} insertadas | "
                             f"{len(fallidos)} fallidas | "
                             f"{len(df_duplicados)} duplicadas | "
-                            f"{len(df_no_encontrados)} sin plantilla."
+                            f"{len(df_no_encontrados)} sin plantilla.\n"
+                            f"Fecha registrada: {fecha_inicio.isoformat()}"
                         )
         else:
             st.info(
