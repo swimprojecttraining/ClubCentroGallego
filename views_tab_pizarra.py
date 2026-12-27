@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_pizarra.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_pizarra.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0:
 #   14a — Imports migrados a funciones get_* de conections_supabase_cache.
 #   14b — st.cache_data.clear() reemplazado por invalidar_cache_bitacora().
@@ -243,7 +246,7 @@ def renderizar_tab_pizarra(datos_sidebar):
 
             if st.button(
                 "Añadir a la sesión",
-                use_container_width=True,
+                width="stretch",
                 key="btn_add_piz",
             ):
                 bloque = {
@@ -301,7 +304,7 @@ def renderizar_tab_pizarra(datos_sidebar):
             with c_undo:
                 if st.button(
                     "⏪ Deshacer último bloque",
-                    use_container_width=True,
+                    width="stretch",
                     key="piz_btn_undo",
                 ):
                     st.session_state.pizarra_entrenamiento.pop()
@@ -309,7 +312,7 @@ def renderizar_tab_pizarra(datos_sidebar):
             with c_clear:
                 if st.button(
                     "🗑️ Limpiar pizarra completa",
-                    use_container_width=True,
+                    width="stretch",
                     key="piz_btn_clear",
                 ):
                     st.session_state.pizarra_entrenamiento = []
@@ -339,13 +342,13 @@ def renderizar_tab_pizarra(datos_sidebar):
                 st.link_button(
                     "🟢 Enviar por WhatsApp",
                     link_whatsapp,
-                    use_container_width=True,
+                    width="stretch",
                 )
             with c_com2:
                 st.link_button(
                     "📩 Enviar por Correo",
                     link_correo,
-                    use_container_width=True,
+                    width="stretch",
                 )
             with c_com3:
                 st.download_button(
@@ -356,7 +359,7 @@ def renderizar_tab_pizarra(datos_sidebar):
                         f"{str(identificador_carril).replace(' ', '_') if identificador_carril else 'general'}.txt"
                     ),
                     mime="text/plain",
-                    use_container_width=True,
+                    width="stretch",
                 )
 
             with st.expander("👀 Ver vista previa del mensaje a enviar"):
@@ -520,7 +523,7 @@ def renderizar_tab_pizarra(datos_sidebar):
             if st.button(
                 "💾 Consolidar Metros e Intensidades por Atleta",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
                 key="btn_consolidar_piz",
             ):
                 if atletas_finales:
@@ -810,7 +813,7 @@ def renderizar_tab_pizarra(datos_sidebar):
                                         ]
                                         st.dataframe(
                                             pd.DataFrame(datos_estilo_df),
-                                            use_container_width=True,
+                                            width="stretch",
                                             hide_index=True,
                                         )
                                 with c_dist2:
@@ -836,7 +839,7 @@ def renderizar_tab_pizarra(datos_sidebar):
                                         ]
                                         st.dataframe(
                                             pd.DataFrame(datos_int_df),
-                                            use_container_width=True,
+                                            width="stretch",
                                             hide_index=True,
                                         )
 
@@ -877,7 +880,7 @@ def renderizar_tab_pizarra(datos_sidebar):
                                             f"{carril_sesion}"
                                         ),
                                         type="secondary",
-                                        use_container_width=True,
+                                        width="stretch",
                                     ):
                                         st.session_state[
                                             "piz_fecha_override"
@@ -946,7 +949,7 @@ def renderizar_tab_pizarra(datos_sidebar):
                                             f"dl_txt_{fecha_sesion}_"
                                             f"{carril_sesion}"
                                         ),
-                                        use_container_width=True,
+                                        width="stretch",
                                     )
                     else:
                         st.info(
