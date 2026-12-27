@@ -1,6 +1,10 @@
 # =============================================================================
-# views_tab_grafico.py — v2.1 (Fase 2: refactorización incremental)
+# views_tab_grafico.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.1:
+#   [F2-47] Comentado import obtener_datos_hitos_atleta (C1)
+#           (función comentada en formulas_lib_funciones.py)
+#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -876,4 +880,4 @@ def renderizar_tab_grafico(datos_sidebar):
     # Con sesiones largas o muchos usuarios concurrentes, esto acumulaba.
     plt.close(fig)
 
-# === FIN DEL ARCHIVO views_tab_grafico.py (v2.0) ===
+# === FIN DEL ARCHIVO views_tab_grafico.py (v2.2) ===
