@@ -6,7 +6,7 @@
 #
 # CHANGELOG:
 #   v2.6 (2026-12-27)
-#     - Inclusion de "fecha_competencia" en las consultas cache a la tabla maracs_historicas
+#     - Inclusion de "fecha_competencia" en las consultas cache a la tabla marcas_historicas
 #
 #   v2.5 (2026-10-12) — Adiciones para views_tab_club.py:
 #     - Nueva función get_invitaciones_pendientes()
@@ -598,5 +598,5 @@ def obtener_bitacora_atleta_cache(atleta_id):
 
 
 # =============================================================================
-# FIN DEL ARCHIVO — v2.5
+# FIN DEL ARCHIVO — v2.6
 # =============================================================================
