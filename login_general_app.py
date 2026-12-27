@@ -1,10 +1,10 @@
 # =============================================================================
-# login_general_app.py — v2.2 (Fase 1: refactorización incremental)
+# login_general_app.py — v2.3 (Fase 2: refactorización incremental)
 # =============================================================================
-# Última actualización: 2026-10-12
+# Última actualización: 2026-12-26
 #
 # CHANGELOG:
-#
+#   v2.3 (2026-12-26) Reemplazo uniforme: use_container_width=True → width="stretch"
 #   v2.2 (2026-10-12) — Fix crítico de conexión al autenticar:
 #     - Se restaura "supabase" en LLAVES_INFRAESTRUCTURA de
 #       limpiar_sesion_al_autenticar() para no borrarla al autenticar.
@@ -336,7 +336,7 @@ def mostrar_pantalla_login():
 
                 st.form_submit_button(
                     "Ingresar",
-                    use_container_width=True,
+                    width="stretch",
                     on_click=callback_procesar_login,
                 )
 
@@ -379,7 +379,7 @@ def mostrar_pantalla_login():
                 )
 
                 if st.form_submit_button(
-                    "🚀 Certificar y Activar Cuenta", use_container_width=True
+                    "🚀 Certificar y Activar Cuenta", width="stretch"
                 ):
                     if (
                         not otp_token_input
@@ -492,7 +492,7 @@ def mostrar_pantalla_login():
 
                     if st.form_submit_button(
                         "Validar Código y Cambiar Contraseña",
-                        use_container_width=True,
+                        width="stretch",
                     ):
                         if str(codigo_rec_ingresado).strip() == str(
                             st.session_state.rec_codigo_verificacion
@@ -522,7 +522,7 @@ def mostrar_pantalla_login():
                             st.error("❌ El código ingresado es incorrecto.")
 
                 if st.button(
-                    "❌ Cancelar Recuperación", use_container_width=True
+                    "❌ Cancelar Recuperación", width="stretch"
                 ):
                     st.session_state.rec_codigo_verificacion = None
                     st.session_state.rec_datos_temporales = None
@@ -550,7 +550,7 @@ def mostrar_pantalla_login():
 
                     if st.form_submit_button(
                         "🔄 Solicitar Código de Recuperación",
-                        use_container_width=True,
+                        width="stretch",
                     ):
                         if not (
                             rec_usuario
