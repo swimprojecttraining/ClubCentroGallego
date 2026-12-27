@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_antropometria.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_antropometria.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0:
 #   8a — Nueva función get_evaluaciones_antropometricas() cacheada.
 #   8b — Consulta a `usuarios` migrada a get_usuario_por_id().
