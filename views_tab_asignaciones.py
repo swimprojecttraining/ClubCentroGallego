@@ -1,6 +1,9 @@
 # =============================================================================
-# views_tab_asignaciones.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_asignaciones.py — v2.1 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.0:
+#   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
+#
 # CAMBIOS vs v1.0:
 #   9a — Consulta de entrenadores migrada a get_usuarios() cacheada.
 #   9b — Consulta de nadadores migrada a get_usuarios() cacheada.
@@ -119,7 +122,7 @@ def renderizar_tab_asignaciones():
                 if st.button(
                     "🔗 Confirmar Vínculo Individual",
                     key="btn_asig_ind",
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     try:
                         # Limpiar asignaciones previas del atleta para garantizar
@@ -176,7 +179,7 @@ def renderizar_tab_asignaciones():
                 if st.button(
                     "⚡ Ejecutar Asignación por Lote",
                     key="btn_asig_cat",
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     ids_categoria = []
 
