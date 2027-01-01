@@ -1,6 +1,11 @@
 # =============================================================================
-# views_tab_antropometria.py — v2.1 (Fase 2: refactorización incremental)
+# views_tab_antropometria.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.1:
+#   [F2-44] Migración a get_db():
+#     - supabase = st.session_state.get("supabase") → supabase = get_db()
+#     - Import de get_db añadido desde conections_supabase_cache
+#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -37,6 +42,7 @@ from formulas_lib_funciones import (
 
 # 🚀 IMPORTACIÓN DESDE TU CAPA DE CACHÉ (v2.0)
 from conections_supabase_cache import (
+    get_db,
     get_usuario_por_id,
     get_evaluaciones_antropometricas,
     get_marcas_historicas,
@@ -55,7 +61,8 @@ def renderizar_tab_antropometria(datos_sidebar: dict):
     # -------------------------------------------------------------------------
     # 1. VERIFICACIÓN DE SESIÓN Y ATLETA ACTIVO
     # -------------------------------------------------------------------------
-    supabase = st.session_state.get("supabase")
+    # [F2-44] Migrado a get_db() — ya no depende de session_state["supabase"]
+    supabase = get_db()
     if not supabase:
         st.error("❌ No se encontró conexión activa con la base de datos Supabase.")
         return
