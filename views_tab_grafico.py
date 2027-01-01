@@ -1,6 +1,11 @@
 # =============================================================================
-# views_tab_grafico.py — v2.2 (Fase 2: refactorización incremental)
+# views_tab_grafico.py — v2.3 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.2:
+#   [F2-11] Vectorización de calcular_puntos_wa en tabla inferior:
+#     - .apply(lambda x: calcular_puntos_wa(x, wr)) → calcular_puntos_wa_vectorizado
+#     - Import de calcular_puntos_wa_vectorizado añadido
+#
 # CAMBIOS vs v2.1:
 #   [F2-47] Comentado import obtener_datos_hitos_atleta (C1)
 #           (función comentada en formulas_lib_funciones.py)
@@ -26,7 +31,6 @@
 #
 # PENDIENTE FASE 2:
 #   [F2-5] Aplicar @st.fragment al bloque del gráfico.
-#   [F2-11] Vectorizar calcular_puntos_wa en la tabla inferior.
 # =============================================================================
 import streamlit as st
 import io
@@ -45,7 +49,9 @@ from formulas_lib_funciones import (
     formatear_a_minutos,
     procesar_mejor_marca_historica,
     calcular_puntos_wa,
-#    obtener_datos_hitos_atleta,
+    calcular_puntos_wa_vectorizado,
+    # [F2-47-COM] Comentado 2026-12-27 — función comentada en formulas_lib_funciones.py
+    # obtener_datos_hitos_atleta,
     dibujar_lineas_referencia,
 )
 
@@ -705,8 +711,12 @@ def renderizar_tab_grafico(datos_sidebar):
                 # CAMBIO v2.0: si no hay WR, la columna WA se marca con "-"
                 # en lugar de mostrar ceros silenciosos.
                 if wr_referencia_real and wr_referencia_real > 0:
-                    df_table_render["WA"] = df_table_render["Tiempo"].apply(
-                        lambda x: calcular_puntos_wa(x, wr_referencia_real)
+                    # [F2-11] Vectorizado — reemplaza .apply() fila por fila.
+                    # La función escalar calcular_puntos_wa() queda como fallback
+                    # para cálculos puntuales (no en tablas).
+                    df_table_render["WA"] = calcular_puntos_wa_vectorizado(
+                        df_table_render["Tiempo"].values,
+                        wr_referencia_real,
                     )
                     df_table_render = df_table_render[
                         ["Edad", "Tiempo", "WA", "Evento / Fecha"]
@@ -880,4 +890,4 @@ def renderizar_tab_grafico(datos_sidebar):
     # Con sesiones largas o muchos usuarios concurrentes, esto acumulaba.
     plt.close(fig)
 
-# === FIN DEL ARCHIVO views_tab_grafico.py (v2.2) ===
+# === FIN DEL ARCHIVO views_tab_grafico.py (v2.3) ===
