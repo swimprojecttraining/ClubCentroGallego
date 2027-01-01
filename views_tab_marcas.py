@@ -1,9 +1,12 @@
+# views_tab_marcas.py — v2.3 (Fase 2: refactorización incremental)
 # =============================================================================
-# views_tab_marcas.py — v2.2 (Fase 2: refactorización incremental)
-# =============================================================================
+# CAMBIOS vs v2.2:
+#   [F2-44] Migración a get_db():
+#     - ctx_supabase_mar = st.session_state.get("supabase") → ctx_supabase_mar = get_db()
+#     - Import de get_db añadido desde conections_supabase_cache
+#
 # CAMBIOS vs v2.1:
 #   Inclusión de nueva columna y captación de fecha de competencia en tabla marcas_historicas para utilización futura: "fecha_competencia": ins_fecha_evento.isoformat(),
-#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -46,6 +49,7 @@ from formulas_lib_funciones import (
 
 # 🚀 IMPORTACIÓN DESDE TU CAPA DE CACHÉ (v2.0)
 from conections_supabase_cache import (
+    get_db,
     get_marcas_historicas,
     get_usuario_por_id,
     get_marcas_referencia,
@@ -337,7 +341,8 @@ def renderizar_tab_marcas(datos_sidebar=None):
         "de récords personales y exportación curricular."
     )
 
-    ctx_supabase_mar = st.session_state.get("supabase")
+    # [F2-44] Migrado a get_db() — ya no depende de session_state["supabase"]
+    ctx_supabase_mar = get_db()
     rol_usuario = st.session_state.get("rol")
     id_usuario = st.session_state.get("usuario_id")
     id_atleta_actual = st.session_state.get("nadador_seleccionado_id")
