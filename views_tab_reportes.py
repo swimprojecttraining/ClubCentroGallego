@@ -501,9 +501,6 @@ def renderizar_tab_reportes(datos_sidebar=None):
                         key="btn_csv_volumen_rep",
                     )
 
-# === FIN PARTE 1/2 ===
-# NO GUARDES AÚN — CONTINÚA CON LA PARTE 2/2 EN EL SIGUIENTE MENSAJE
-
 
                 # =========================================================
                 # SUBTAB 2: MODELO FISIOLÓGICO TRIMP
