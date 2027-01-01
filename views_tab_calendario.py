@@ -1,6 +1,11 @@
 # =============================================================================
-# views_tab_calendario.py — v2.2 (Fase 2: refactorización incremental)
+# views_tab_calendario.py — v2.3 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.2:
+#   [F2-44] Migración a get_db():
+#     - supabase = st.session_state.get("supabase") → supabase = get_db()
+#     - Import de get_db añadido desde conections_supabase_cache
+#
 # CAMBIOS vs v2.1:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -35,7 +40,6 @@
 # PENDIENTE FASE 2:
 #   [F2-17] Extraer bloque "Generación de Hitos" a función propia.
 #   [F2-18] Mover "estimar_fecha_marca" a formulas_lib_funciones.py.
-#   [F2-20] Añadir constraint UNIQUE a historial_hitos.
 # =============================================================================
 import datetime
 import pandas as pd
@@ -51,6 +55,7 @@ from formulas_lib_funciones import (
 
 # 🚀 IMPORTACIÓN DESDE TU CAPA DE CACHÉ (v2.5)
 from conections_supabase_cache import (
+    get_db,
     get_competencias,
     get_usuarios,
     get_marcas_historicas_bulk_sin_prueba,
@@ -88,7 +93,8 @@ def renderizar_tab_calendario():
     Incluye la gestión de eventos, generación de hitos y la herramienta de
     exportación de nóminas con marcas históricas para el Head Coach / Admin.
     """
-    supabase = st.session_state.get("supabase")
+    # [F2-44] Migrado a get_db() — ya no depende de session_state["supabase"]
+    supabase = get_db()
     rol_usuario = st.session_state.get("rol_real") or st.session_state.get(
         "rol", ""
     )
