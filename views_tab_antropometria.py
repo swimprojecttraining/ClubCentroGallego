@@ -1,6 +1,12 @@
 # =============================================================================
-# views_tab_antropometria.py — v2.2 (Fase 2: refactorización incremental)
+# views_tab_antropometria.py — v2.3 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.2:
+#   [F2-11] Vectorización de puntos WA en histórico de marcas:
+#     - .apply(lambda t: int(1000 * ((m_wr/t)**3))) → calcular_puntos_wa_vectorizado
+#     - Import de calcular_puntos_wa_vectorizado añadido
+#     - Bonus: maneja edge cases (t<=0, NaN) que la fórmula inlined no cubría
+#
 # CAMBIOS vs v2.1:
 #   [F2-44] Migración a get_db():
 #     - supabase = st.session_state.get("supabase") → supabase = get_db()
@@ -38,6 +44,7 @@ from formulas_lib_funciones import (
     calcular_proyeccion_rendimiento_wa,
     formatear_a_minutos,
     obtener_pruebas_por_categoria,
+    calcular_puntos_wa_vectorizado,
 )
 
 # 🚀 IMPORTACIÓN DESDE TU CAPA DE CACHÉ (v2.0)
@@ -365,8 +372,12 @@ def renderizar_tab_antropometria(datos_sidebar: dict):
             )
 
             # Calcular Puntos World Aquatics para cada tiempo
-            df_hist_prueba["puntos_wa"] = df_hist_prueba["tiempo"].apply(
-                lambda t: int(1000 * ((m_wr_seg / float(t)) ** 3))
+            # [F2-11] Vectorizado — reemplaza fórmula inlined en .apply() fila por fila.
+            # Antes: .apply(lambda t: int(1000 * ((m_wr_seg / float(t)) ** 3)))
+            # Ahora: calcular_puntos_wa_vectorizado (además maneja edge cases: t<=0, NaN)
+            df_hist_prueba["puntos_wa"] = calcular_puntos_wa_vectorizado(
+                df_hist_prueba["tiempo"].values,
+                m_wr_seg,
             )
 
             # ORDENAR CRONOLÓGICAMENTE SEGÚN LA FECHA RECONSTRUIDA
