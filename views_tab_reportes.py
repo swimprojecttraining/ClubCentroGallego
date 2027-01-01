@@ -772,4 +772,4 @@ def renderizar_tab_reportes(datos_sidebar=None):
                 f"Error al computar el reporte analítico avanzado: {e}"
             )
 
-# === FIN DEL ARCHIVO views_tab_reportes.py (v2.0) ===
+# === FIN DEL ARCHIVO views_tab_reportes.py (v2.1) ===
