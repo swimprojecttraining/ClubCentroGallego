@@ -523,9 +523,7 @@ def renderizar_tab_pizarra(datos_sidebar):
             # =============================================================
             st.markdown("#### 💾 Consolidar y Registrar Jornada")
 
-            ctx_supabase = supabase if supabase else st.session_state.get(
-                "supabase_client"
-            )
+            ctx_supabase = supabase
 
             if st.button(
                 "💾 Consolidar Metros e Intensidades por Atleta",
@@ -658,9 +656,6 @@ def renderizar_tab_pizarra(datos_sidebar):
                 "inicializar la sesión del día."
             )
 
-# === FIN PARTE 1/2 ===
-# NO GUARDES AÚN — CONTINÚA CON LA PARTE 2/2 EN EL SIGUIENTE MENSAJE
-
 
     # =========================================================================
     # SUB-PESTAÑA 2: HISTORIAL Y DISTRIBUCIÓN FISIOLÓGICA
@@ -672,9 +667,7 @@ def renderizar_tab_pizarra(datos_sidebar):
             "en la data consolidada del equipo técnico."
         )
 
-        ctx_supabase_rep = supabase if supabase else st.session_state.get(
-            "supabase_client"
-        )
+        ctx_supabase_rep = supabase
 
         if ctx_supabase_rep:
             # --- RESOLUCIÓN DE ID Y ROL (helpers v2.0) ---
@@ -973,4 +966,4 @@ def renderizar_tab_pizarra(datos_sidebar):
                     "tu perfil de Entrenador."
                 )
 
-# === FIN DEL ARCHIVO views_tab_pizarra.py (v2.0) ===
+# === FIN DEL ARCHIVO views_tab_pizarra.py (v2.2) ===
