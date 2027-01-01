@@ -1,6 +1,11 @@
 # =============================================================================
-# views_tab_asignaciones.py — v2.1 (Fase 2: refactorización incremental)
+# views_tab_asignaciones.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.1:
+#   [F2-44] Migración a get_db():
+#     - supabase = st.session_state.get("supabase") → supabase = get_db()
+#     - Import de get_db añadido desde conections_supabase_cache
+#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -54,6 +59,7 @@ from formulas_lib_funciones import calcular_categoria_competencia
 
 # 🚀 IMPORTACIÓN DESDE TU CAPA DE CACHÉ (v2.1)
 from conections_supabase_cache import (
+    get_db,
     get_usuarios,
     invalidar_cache_asignaciones,
 )
@@ -82,7 +88,8 @@ def renderizar_tab_asignaciones():
         "con sus respectivos entrenadores asistentes."
     )
 
-    supabase = st.session_state.get("supabase")
+    # [F2-44] Migrado a get_db() — ya no depende de session_state["supabase"]
+    supabase = get_db()
     if not supabase:
         st.error("❌ Conexión con la base de datos no disponible.")
         return
