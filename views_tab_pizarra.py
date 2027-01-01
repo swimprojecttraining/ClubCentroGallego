@@ -1,6 +1,11 @@
 # =============================================================================
-# views_tab_pizarra.py — v2.1 (Fase 2: refactorización incremental)
+# views_tab_pizarra.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.1:
+#   [F2-44] Migración a get_db():
+#     - supabase = st.session_state.get("supabase") → supabase = get_db()
+#     - Import de get_db añadido desde conections_supabase_cache
+#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -35,6 +40,7 @@ from formulas_lib_funciones import (
     calcular_categoria_competencia,
 )
 from conections_supabase_cache import (
+    get_db,
     get_atletas_asignados,
     get_usuarios,
     get_usuario_por_id,
@@ -131,7 +137,8 @@ def renderizar_tab_pizarra(datos_sidebar):
 
     # Extracción de parámetros de control desde el Sidebar Maestro
     simulacion_externa = datos_sidebar.get("simulacion_externa", False)
-    supabase = st.session_state.get("supabase")
+    # [F2-44] Migrado a get_db() — ya no depende de session_state["supabase"]
+    supabase = get_db()
 
     if simulacion_externa:
         st.warning(
