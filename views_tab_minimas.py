@@ -1,8 +1,11 @@
 # =============================================================================
 # views_tab_minimas.py — v2.1 (Fase 1: refactorización incremental)
 # =============================================================================
-
-# [F2-23] Renombrado archivo views_tab_entrenador.py → views_tab_minimas.py
+# Última actualización: 2027-01-02
+# 
+# CHANGELOG:
+# Cambios vs v2.0
+#   [F2-23] Renombrado archivo views_tab_entrenador.py → views_tab_minimas.py
 #         Función renderizar_tab_entrenador → renderizar_tab_minimas
 #         Motivo: nombre "entrenador" era engañoso (panel exclusivo HC/Admin)
 # CAMBIOS vs v1.0:
