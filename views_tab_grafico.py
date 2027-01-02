@@ -1,6 +1,16 @@
 # =============================================================================
-# views_tab_grafico.py — v2.3 (Fase 2: refactorización incremental)
+# views_tab_grafico.py — v2.4 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.3:
+#   [F2-1] Carga de historial y cálculo de PB movidos del sidebar al gráfico:
+#     - Modo individual (no simulación): carga get_marcas_historicas() +
+#       procesar_mejor_marca_historica() aquí.
+#     - Antes: sidebar §7 hacía la carga + cálculo, y el gráfico recomputaba
+#       el cálculo (redundante).
+#     - Beneficio: modo equipo y simulación externa ya no cargan historial
+#       individual innecesariamente; modo individual: 1 carga + 1 cálculo
+#       (antes 2 cálculos).
+#
 # CAMBIOS vs v2.2:
 #   [F2-11] Vectorización de calcular_puntos_wa en tabla inferior:
 #     - .apply(lambda x: calcular_puntos_wa(x, wr)) → calcular_puntos_wa_vectorizado
@@ -160,13 +170,23 @@ def renderizar_tab_grafico(datos_sidebar):
                 )
                 return
         else:
-            df_procesado = datos_sidebar.get("df_procesado")
-            if df_procesado is None or df_procesado.empty:
+            # [F2-1] Carga de historial y cálculo de PB movidos aquí (antes en
+            # el sidebar §7 — redundante porque el gráfico re-computaba).
+            # get_marcas_historicas está cacheada globalmente (ttl 300s).
+            datos_hist = get_marcas_historicas(usuario_id, prueba)
+            if not datos_hist:
                 st.info(
                     "No hay marcas históricas registradas para este nadador "
                     "en la prueba seleccionada."
                 )
                 return
+            df_procesado = pd.DataFrame(datos_hist).rename(
+                columns={
+                    "edad": "Edad",
+                    "tiempo": "Tiempo",
+                    "nota": "Evento / Fecha",
+                }
+            )
             t0, T0, t_pb, T_pb = procesar_mejor_marca_historica(df_procesado)
 
     # Variables de compatibilidad para dibujado individual
@@ -890,4 +910,4 @@ def renderizar_tab_grafico(datos_sidebar):
     # Con sesiones largas o muchos usuarios concurrentes, esto acumulaba.
     plt.close(fig)
 
-# === FIN DEL ARCHIVO views_tab_grafico.py (v2.3) ===
+# === FIN DEL ARCHIVO views_tab_grafico.py (v2.4) ===
