@@ -1,6 +1,13 @@
 # =============================================================================
-# views_tab_reportes.py — v2.1 (Fase 2: refactorización incremental)
+# views_tab_reportes.py — v2.2 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.1:
+#   [F2-32] Pre-parse único de fechas + vectorización:
+#     - calcular_volumen_bloque() vectorizado (4×N strptime → 0)
+#     - Volume matrix O(N×M) → O(N+M) vía dict lookup
+#     - Subtab fisiológico reutiliza pre-parse (N strptime → 0)
+#     - Total: 6N + N×M strptime → 2N (filtro defensivo + pre-parse)
+#
 # CAMBIOS vs v2.0:
 #   43 - Reemplazo uniforme: use_container_width=True → width="stretch"
 #
@@ -21,7 +28,6 @@
 #   - key= existentes
 #
 # PENDIENTE FASE 2:
-#   [F2-32] Vectorizar calcular_volumen_bloque() (recorre records 4 veces).
 #   [F2-33] Extraer gráficos de volumen/fisiológicos a funciones propias.
 # =============================================================================
 import datetime
@@ -304,23 +310,56 @@ def renderizar_tab_reportes(datos_sidebar=None):
 
                     hoy_date = datetime.date.today()
 
-                    def calcular_volumen_bloque(dias_bloque):
-                        limite_bloque = hoy_date - datetime.timedelta(
-                            days=dias_bloque
-                        )
-                        return sum([
-                            r.get("metros_totales", 0)
-                            for r in records_hasta_hoy
-                            if r.get("fecha")
-                            and (
-                                datetime.datetime.strptime(
-                                    r["fecha"], "%Y-%m-%d"
+                    # [F2-32] Pre-parse único de fechas.
+                    # Antes: 4×N strptime en calcular_volumen_bloque + N×M
+                    # en volume matrix + N en fisiológico.
+                    # Ahora: 1×N strptime + operaciones vectorizadas.
+                    _fechas_parsed_vol = []
+                    _metros_parsed_vol = []
+                    _records_by_date = {}
+
+                    for _r in records_hasta_hoy:
+                        _fr = _r.get("fecha")
+                        if not _fr:
+                            continue
+                        if isinstance(_fr, str):
+                            try:
+                                _fdt = datetime.datetime.strptime(
+                                    _fr, "%Y-%m-%d"
                                 ).date()
-                                if isinstance(r["fecha"], str)
-                                else r["fecha"]
-                            )
-                            >= limite_bloque
-                        ])
+                            except (ValueError, TypeError):
+                                continue
+                        else:
+                            _fdt = _fr
+                        _fechas_parsed_vol.append(_fdt)
+                        _metros_parsed_vol.append(
+                            float(_r.get("metros_totales", 0) or 0)
+                        )
+                        _records_by_date.setdefault(_fdt, []).append(_r)
+
+                    if _fechas_parsed_vol:
+                        _fechas_arr_vol = np.array(
+                            [np.datetime64(f, 'D') for f in _fechas_parsed_vol],
+                            dtype='datetime64[D]',
+                        )
+                        _metros_arr_vol = np.array(
+                            _metros_parsed_vol, dtype=float
+                        )
+                    else:
+                        _fechas_arr_vol = np.array([], dtype='datetime64[D]')
+                        _metros_arr_vol = np.array([], dtype=float)
+
+                    def calcular_volumen_bloque(dias_bloque):
+                        """[F2-32] Vectorizado — usa arrays pre-parseados."""
+                        if _fechas_arr_vol.size == 0:
+                            return 0
+                        limite = np.datetime64(
+                            hoy_date - datetime.timedelta(days=dias_bloque),
+                            'D',
+                        )
+                        return int(
+                            _metros_arr_vol[_fechas_arr_vol >= limite].sum()
+                        )
 
                     vol_7d = calcular_volumen_bloque(7)
                     vol_30d = calcular_volumen_bloque(30)
@@ -366,21 +405,11 @@ def renderizar_tab_reportes(datos_sidebar=None):
 
                     matriz_volumen = []
                     for f in rango_analisis:
-                        dia_recs = [
-                            r
-                            for r in records_hasta_hoy
-                            if (
-                                datetime.datetime.strptime(
-                                    r["fecha"], "%Y-%m-%d"
-                                ).date()
-                                if isinstance(r["fecha"], str)
-                                else r["fecha"]
-                            )
-                            == f
-                        ]
+                        # [F2-32] Dict lookup O(1) — antes O(N×M).
+                        # _records_by_date pre-parseado en F2-32.
+                        dia_recs = _records_by_date.get(f, [])
                         row_vol = {col: 0 for col in columnas_vol}
                         row_vol["Fecha"] = f
-
                         for r in dia_recs:
                             dict_est = r.get("desglose_estilos") or {}
                             for k_est, v_m in dict_est.items():
@@ -519,15 +548,12 @@ def renderizar_tab_reportes(datos_sidebar=None):
                         "Sprint": 10.0,
                     }
 
-                    for r in records_hasta_hoy:
-                        f_rec = (
-                            datetime.datetime.strptime(
-                                r["fecha"], "%Y-%m-%d"
-                            ).date()
-                            if isinstance(r["fecha"], str)
-                            else r["fecha"]
-                        )
-                        if f_rec in carga_diaria_au:
+                    # [F2-32] Reutiliza _records_by_date pre-parseado.
+                    # Antes: N strptime en este bucle. Ahora: 0.
+                    for f_rec, _recs_mismo_dia in _records_by_date.items():
+                        if f_rec not in carga_diaria_au:
+                            continue
+                        for r in _recs_mismo_dia:
                             rpe_global = (
                                 r.get("rpe") or r.get("factor_exigencia")
                             )
@@ -769,4 +795,4 @@ def renderizar_tab_reportes(datos_sidebar=None):
                 f"Error al computar el reporte analítico avanzado: {e}"
             )
 
-# === FIN DEL ARCHIVO views_tab_reportes.py (v2.1) ===
+# === FIN DEL ARCHIVO views_tab_reportes.py (v2.2) ===
