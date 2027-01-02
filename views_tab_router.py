@@ -1,9 +1,13 @@
 # =============================================================================
-# views_tab_router.py — v2.1 (Fase 1: refactorización incremental)
+# views_tab_router.py — v2.2 (Fase 1: refactorización incremental)
 # =============================================================================
 # Última actualización: 2027-01-02
 # 
 # CHANGELOG:
+#   Cambios vs v2.1
+#    [F2-2] Manejo de sidebar retornando {"prueba_valida": False}:
+#           - Check inmediatamente después de renderizar_sidebar_completo().
+#           - Aplica estilos del router y retorna sin renderizar pestañas.
 #   Cambios vs v2.0
 #    [F2-23] Renombrado archivo views_tab_entrenador.py → views_tab_minimas.py
 #         Función renderizar_tab_entrenador → renderizar_tab_minimas
@@ -113,6 +117,12 @@ def mostrar_vista_enrutador():
 
     # 1. Ejecutamos la barra lateral
     datos_sidebar = renderizar_sidebar_completo()
+
+    # [F2-2] Salida limpia si el sidebar no tiene prueba válida
+    # (antes hacía st.stop() dentro del sidebar).
+    if not datos_sidebar.get("prueba_valida", True):
+        aplicar_estilos_router()
+        return
 
     # [F1-16b] Filtro de claves protegidas antes del update
     # Evita sobrescribir claves críticas del sistema por accidente.
@@ -248,4 +258,4 @@ def mostrar_vista_enrutador():
     # [F1-16c] Estilos del router (una sola vez, al final)
     aplicar_estilos_router()
 
-# === FIN DEL ARCHIVO views_tab_router.py (v2.1) ===
+# === FIN DEL ARCHIVO views_tab_router.py (v2.2) ===
