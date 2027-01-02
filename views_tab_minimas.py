@@ -65,7 +65,7 @@ def _es_categoria_preinfantil(categoria: str) -> bool:
 # FORMULARIO REACTIVO (AISLADO EN @st.fragment)
 # =============================================================================
 @st.fragment
-def contenedor_formulario_entrenador():
+def contenedor_formulario_minimas():
     # 1. Selección de categoría, género y prueba
     col_cat, col_gen = st.columns(2)
     with col_cat:
@@ -307,7 +307,7 @@ def contenedor_formulario_entrenador():
 # =============================================================================
 # FUNCIÓN PRINCIPAL (PUNTO DE ENTRADA)
 # =============================================================================
-def renderizar_tab_entrenador():
+def renderizar_tab_minimas():
     """
     Panel de configuración de umbrales de competencia.
 
