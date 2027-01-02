@@ -797,7 +797,7 @@ def renderizar_sidebar_completo():
   tipo_vista = "Macro (Historial Completo)"
   edad_min_zoom = 10.0
   edad_max_zoom = 25.0
-  if False:  # placeholder para preservar indentación del antiguo if-tipo-vista
+  
       
   # -------------------------------------------------------------
   # 10. [F2-5] Sliders h y t_intermedia movidos a tab Gráfico
