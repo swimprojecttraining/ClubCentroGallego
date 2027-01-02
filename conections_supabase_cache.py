@@ -1,10 +1,18 @@
 # -------------------------------------------------------------
 # CACHÉ INTELIGENTE PARA CONSULTAS A SUPABASE (OPTIMIZACIÓN DE RENDIMIENTO)
 # -------------------------------------------------------------
-# v2.7 — Fase 2: refactorización incremental
-# Última actualización: 2026-12-27
+# v2.8 — Fase 2: refactorización incremental
+# Última actualización: 2027-01-02
 #
 # CHANGELOG:
+#   v2.8 (2027-01-02) — [F2-22] Documentación de convención de invalidación:
+#     - Se documenta patrón invalidar_cache_<entidad> en la sección
+#       de invalidación (10 funciones de entidad consolidadas).
+#     - Excepción documentada: invalidar_toda_la_cache (scope global,
+#       API utilitaria sin consumidores internos).
+#     - Sin cambios de código (nomenclatura ya consolidada).
+# v2.7 — Fase 2: refactorización incremental
+# Última actualización: 2026-12-27
 #   v2.7 (2026-12-27) — [F2-47] Comentados 11 wrappers de compatibilidad
 #     (bloque triple-comilla). Sin consumidores activos.
 #   v2.6 (2026-12-27)
@@ -472,6 +480,21 @@ def get_documentos_correlativos(tipo_documento: str, anio: int) -> list[dict]:
 # =============================================================================
 # INVALIDACIÓN DE CACHÉ
 # =============================================================================
+# [F2-22] Convención consolidada (auditada 2027-01-02):
+# - Funciones "por entidad": invalidar_cache_<entidad>()
+#   Lista: marcas, usuarios, asignaciones, hitos, antropometria,
+#          competencias, referencias, bitacora, pagos, invitaciones.
+# - Excepción: invalidar_toda_la_cache() — scope global (no entidad).
+#   API utilitaria del módulo. Sin consumidores internos hoy (útil para
+#   mantenimiento/consola/scripts).
+# - Cada función llama a .clear() de las caches específicas que invalida.
+# - No hay variantes huérfanas (F1-FIX-03 eliminó invalidar_cache_
+#   hitos_por_competencia; su función es invalidar_cache_hitos).
+# - Al agregar nueva función de invalidación: seguir el patrón
+#   invalidar_cache_<entidad>. Si es scope global, usar
+#   invalidar_toda_la_cache_<contexto>.
+# =============================================================================
+
 def invalidar_cache_marcas():
     get_marcas_historicas.clear()
     get_marcas_historicas_bulk.clear()
