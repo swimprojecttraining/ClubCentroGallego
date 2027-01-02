@@ -26,7 +26,6 @@
 #   - Validación de rol
 #
 # PENDIENTE FASE 2:
-#   [F2-23] Renombrar archivo (es panel de Head Coach, no de Entrenador).
 #   [F2-26] Evaluar si agregar checkbox "propagar internacionales" para
 #           casos de excepciones puntuales.
 # =============================================================================
@@ -318,8 +317,8 @@ def renderizar_tab_minimas():
     """
     Panel de configuración de umbrales de competencia.
 
-    NOTA: pese al nombre del archivo, esta vista solo es accesible para
-    Head Coach / Administrador. Ver [F2-23] para renombrado futuro.
+    NOTA: Esta vista solo es accesible para
+    Head Coach / Administrador. Ver [F2-23].
     """
     # [F1-12a] Eliminado `global supabase`. Validamos conexión con get_db().
     try:
@@ -341,4 +340,4 @@ def renderizar_tab_minimas():
     st.markdown("### ⚙️ Umbrales de Competencia para la Categoría")
 
     # Invocamos el contenedor fragmentado de manera limpia
-    contenedor_formulario_entrenador()
+    contenedor_formulario_minimas()
