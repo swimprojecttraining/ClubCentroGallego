@@ -4,7 +4,8 @@
 # Última actualización: 2027-01-02
 # 
 # CHANGELOG:
-# [F2-23] Renombrado archivo views_tab_entrenador.py → views_tab_minimas.py
+#   Cambios vs v2.0
+#    [F2-23] Renombrado archivo views_tab_entrenador.py → views_tab_minimas.py
 #         Función renderizar_tab_entrenador → renderizar_tab_minimas
 #         Motivo: nombre "entrenador" era engañoso (panel exclusivo HC/Admin)
 #   v2.0 (2026-10-12) — Refactorización Fase 1:
