@@ -1,6 +1,10 @@
 # =============================================================================
-# views_tab_entrenador.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_minimas.py — v2.1 (Fase 1: refactorización incremental)
 # =============================================================================
+
+# [F2-23] Renombrado archivo views_tab_entrenador.py → views_tab_minimas.py
+#         Función renderizar_tab_entrenador → renderizar_tab_minimas
+#         Motivo: nombre "entrenador" era engañoso (panel exclusivo HC/Admin)
 # CAMBIOS vs v1.0:
 #   12a — Eliminado `global supabase` (anti-patrón). Se usa get_db().
 #   12b — Consulta a marcas_referencia migrada a get_marcas_referencia().
