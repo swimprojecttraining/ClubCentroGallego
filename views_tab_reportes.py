@@ -145,7 +145,7 @@ def _construir_pool_atletas(id_usuario_logueado, rol_real, rol_activo):
 def renderizar_tab_reportes(datos_sidebar=None):
     """Panel de Control y Análisis de Carga Individual.
 
-    Version: 2.0 (Fase 1 refactorizada)
+    Version: 2.2 (Fase 1 refactorizada)
     """
     st.markdown("### 📊 Panel de Control y Análisis de Carga Individual")
     st.caption(
