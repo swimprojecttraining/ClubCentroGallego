@@ -1,6 +1,10 @@
 # =============================================================================
-# views_sidebar.py — v2.3 (Fase 2: refactorización incremental)
+# views_sidebar.py — v2.4 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.3:
+#   [F2-2] §4: st.stop() reemplazado por return {"prueba_valida": False}.
+#     El router detecta el flag y sale limpiamente sin renderizar pestañas.
+#
 # CAMBIOS vs v2.2:
 #   [F2-5] Re-scope: sliders graph-only movidos a tab Gráfico
 #     - §5: checkbox modo_equipo + checkbox simulacion_externa (§7) →
@@ -455,8 +459,9 @@ def renderizar_sidebar_completo():
 
   if titulo_grafico.startswith("---"):
     st.sidebar.info("👆 Selecciona un atleta o prueba válida para continuar.")
-    # [F2-2] PENDIENTE: reemplazar por retorno {"prueba_valida": False}
-    st.stop()
+    # [F2-2] Retorno controlado (antes st.stop()).
+    # El router detecta prueba_valida=False y sale limpiamente.
+    return {"prueba_valida": False}
 
   st.session_state["prueba_seleccionada"] = titulo_grafico
 
@@ -854,4 +859,4 @@ def renderizar_sidebar_completo():
       "m_wr": m_wr,
   }
 
-# === FIN DEL ARCHIVO views_sidebar.py (v2.3) ===
+# === FIN DEL ARCHIVO views_sidebar.py (v2.4) ===
