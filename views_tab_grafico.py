@@ -1,6 +1,16 @@
 # =============================================================================
-# views_tab_grafico.py — v2.6 (Fase 2: refactorización incremental)
+# views_tab_grafico.py — v2.7 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.6:
+#   [F2-5 fix2] Layout Opción B + t_intermedia en equipo:
+#     - Individual Macro: 3 cols (h, t_int, vista) — sin cambios
+#     - Individual Micro: 4 cols [1,1,1,1.3] (h, t_int, vista, zoom fecha/edad)
+#     - Peek en session_state["graf_vista"] para decidir columnas antes de
+#       renderizar el selectbox. Fallback defensivo a st.container() si
+#       race entre peek y render (improbable).
+#     - Equipo: 2 cols (h, t_int) — t_intermedia visible para paridad con
+#       sidebar v2.2 original (no afecta team graph, es per-atleta).
+#
 # CAMBIOS vs v2.5:
 #   [F2-5 fix] Ajustes de UX en sliders inline:
 #     - t_intermedia: default = midpoint(t0, t_peak); reset al cambiar
@@ -170,8 +180,22 @@ def _bloque_grafico_fragment(
 
     # t_intermedia y vista — visibles en individual/simulación
     if not modo_equipo:
-        col1, col2, col3 = st.columns(3)
-        with col1:
+        # [F2-5 fix2 - Opción B] 3 cols en Macro (h, t_int, vista) /
+        # 4 cols en Micro (h, t_int, vista, zoom en col4).
+        # Peek en session_state["graf_vista"] para decidir columnas antes
+        # de renderizar el selectbox (que vive en col_v).
+        _vista_actual = st.session_state.get(
+            "graf_vista", "Macro (Historial Completo)"
+        )
+        _es_micro = (_vista_actual == "Micro (Ventana Anual)")
+
+        if _es_micro:
+            col_h, col_t, col_v, col_z = st.columns([1, 1, 1, 1.3])
+        else:
+            col_h, col_t, col_v = st.columns(3)
+            col_z = None
+
+        with col_h:
             h = st.slider(
                 "Factor de rapidez de deriva (h)",
                 min_value=0.1,
@@ -180,7 +204,7 @@ def _bloque_grafico_fragment(
                 key="graf_h",
                 help="Rapidez de la deriva post-PB. Mayor = curva desciende más rápido.",
             )
-        with col2:
+        with col_t:
             # Tracking por atleta: si cambia, resetear a default_t_int
             _tint_atleta = st.session_state.get("graf_t_int_atleta_id")
             if _tint_atleta != usuario_id or "graf_t_int" not in st.session_state:
@@ -197,7 +221,7 @@ def _bloque_grafico_fragment(
                 step=0.1,
                 key="graf_t_int",
             )
-        with col3:
+        with col_v:
             tipo_vista = st.selectbox(
                 "Enfoque del Gráfico",
                 ["Macro (Historial Completo)", "Micro (Ventana Anual)"],
@@ -208,107 +232,133 @@ def _bloque_grafico_fragment(
         edad_min_zoom = 10.0
         edad_max_zoom = 25.0
         if tipo_vista == "Micro (Ventana Anual)":
-            user = get_usuario_por_id(usuario_id) if usuario_id else None
-            if user and user.get("fecha_nacimiento"):
-                birth_date = datetime.date.fromisoformat(
-                    str(user["fecha_nacimiento"])[:10]
-                )
-                min_date = birth_date + datetime.timedelta(
-                    days=int(float(t0) * 365.25)
-                )
-                max_date = birth_date + datetime.timedelta(
-                    days=int(float(t_peak) * 365.25)
-                )
-                año_actual = datetime.date.today().year
-                if año_actual < min_date.year:
-                    año_actual = min_date.year
-                elif año_actual > max_date.year:
-                    año_actual = max_date.year
-                default_start = max(min_date, datetime.date(año_actual, 1, 1))
-                default_end = min(max_date, datetime.date(año_actual, 12, 31))
-
-                # [F2-5 fix] Reset zoom a default (año actual) al cambiar
-                # de atleta o al entrar por primera vez a Micro.
-                _track = st.session_state.get("graf_zoom_track")
-                _track_actual = (usuario_id, tipo_vista)
-                if (
-                    _track != _track_actual
-                    or "graf_zoom_fechas" not in st.session_state
-                ):
-                    st.session_state["graf_zoom_fechas"] = (
-                        default_start, default_end,
+            # [F2-5 fix2 - Opción B] Zoom en col_z (col4) si _es_micro.
+            # Fallback a container si col_z es None (race improbable entre
+            # peek y render).
+            _zoom_ctx = col_z if col_z is not None else st.container()
+            with _zoom_ctx:
+                user = get_usuario_por_id(usuario_id) if usuario_id else None
+                if user and user.get("fecha_nacimiento"):
+                    birth_date = datetime.date.fromisoformat(
+                        str(user["fecha_nacimiento"])[:10]
                     )
-                    st.session_state["graf_zoom_track"] = _track_actual
-                else:
-                    _cur = st.session_state["graf_zoom_fechas"]
-                    if not (
-                        isinstance(_cur, tuple)
-                        and len(_cur) == 2
-                        and min_date <= _cur[0] <= _cur[1] <= max_date
+                    min_date = birth_date + datetime.timedelta(
+                        days=int(float(t0) * 365.25)
+                    )
+                    max_date = birth_date + datetime.timedelta(
+                        days=int(float(t_peak) * 365.25)
+                    )
+                    año_actual = datetime.date.today().year
+                    if año_actual < min_date.year:
+                        año_actual = min_date.year
+                    elif año_actual > max_date.year:
+                        año_actual = max_date.year
+                    default_start = max(min_date, datetime.date(año_actual, 1, 1))
+                    default_end = min(max_date, datetime.date(año_actual, 12, 31))
+
+                    # [F2-5 fix] Reset zoom a default (año actual) al cambiar
+                    # de atleta o al entrar por primera vez a Micro.
+                    _track = st.session_state.get("graf_zoom_track")
+                    _track_actual = (usuario_id, tipo_vista)
+                    if (
+                        _track != _track_actual
+                        or "graf_zoom_fechas" not in st.session_state
                     ):
                         st.session_state["graf_zoom_fechas"] = (
                             default_start, default_end,
                         )
+                        st.session_state["graf_zoom_track"] = _track_actual
+                    else:
+                        _cur = st.session_state["graf_zoom_fechas"]
+                        if not (
+                            isinstance(_cur, tuple)
+                            and len(_cur) == 2
+                            and min_date <= _cur[0] <= _cur[1] <= max_date
+                        ):
+                            st.session_state["graf_zoom_fechas"] = (
+                                default_start, default_end,
+                            )
 
-                rango_fechas = st.slider(
-                    "🔎 Rango de la Ventana (Fechas)",
-                    min_value=min_date,
-                    max_value=max_date,
-                    step=datetime.timedelta(days=1),
-                    format="DD/MM/YYYY",
-                    key="graf_zoom_fechas",
-                )
-                edad_min_zoom = (rango_fechas[0] - birth_date).days / 365.25
-                edad_max_zoom = (rango_fechas[1] - birth_date).days / 365.25
-            else:
-                limite_inf_abs = float(t0)
-                limite_sup_abs = float(t_peak)
-                rango_def_min = max(
-                    limite_inf_abs, min(float(t_pb), limite_sup_abs)
-                )
-                rango_def_max = min(rango_def_min + 1.0, limite_sup_abs)
-
-                # [F2-5 fix] Reset zoom por edad (fallback sin fecha_nac).
-                _track_edad = st.session_state.get("graf_zoom_edad_track")
-                _track_actual_edad = (usuario_id, tipo_vista)
-                if (
-                    _track_edad != _track_actual_edad
-                    or "graf_zoom_edad" not in st.session_state
-                ):
-                    st.session_state["graf_zoom_edad"] = (
-                        rango_def_min, rango_def_max,
+                    rango_fechas = st.slider(
+                        "🔎 Rango de la Ventana (Fechas)",
+                        min_value=min_date,
+                        max_value=max_date,
+                        step=datetime.timedelta(days=1),
+                        format="DD/MM/YYYY",
+                        key="graf_zoom_fechas",
                     )
-                    st.session_state["graf_zoom_edad_track"] = _track_actual_edad
+                    edad_min_zoom = (rango_fechas[0] - birth_date).days / 365.25
+                    edad_max_zoom = (rango_fechas[1] - birth_date).days / 365.25
                 else:
-                    _cur = st.session_state["graf_zoom_edad"]
-                    if not (
-                        isinstance(_cur, tuple)
-                        and len(_cur) == 2
-                        and limite_inf_abs <= _cur[0] <= _cur[1] <= limite_sup_abs
+                    limite_inf_abs = float(t0)
+                    limite_sup_abs = float(t_peak)
+                    rango_def_min = max(
+                        limite_inf_abs, min(float(t_pb), limite_sup_abs)
+                    )
+                    rango_def_max = min(rango_def_min + 1.0, limite_sup_abs)
+
+                    # [F2-5 fix] Reset zoom por edad (fallback sin fecha_nac).
+                    _track_edad = st.session_state.get("graf_zoom_edad_track")
+                    _track_actual_edad = (usuario_id, tipo_vista)
+                    if (
+                        _track_edad != _track_actual_edad
+                        or "graf_zoom_edad" not in st.session_state
                     ):
                         st.session_state["graf_zoom_edad"] = (
                             rango_def_min, rango_def_max,
                         )
+                        st.session_state["graf_zoom_edad_track"] = _track_actual_edad
+                    else:
+                        _cur = st.session_state["graf_zoom_edad"]
+                        if not (
+                            isinstance(_cur, tuple)
+                            and len(_cur) == 2
+                            and limite_inf_abs <= _cur[0] <= _cur[1] <= limite_sup_abs
+                        ):
+                            st.session_state["graf_zoom_edad"] = (
+                                rango_def_min, rango_def_max,
+                            )
 
-                edad_min_zoom, edad_max_zoom = st.slider(
-                    "🔎 Rango de la Ventana (Edad)",
-                    min_value=limite_inf_abs,
-                    max_value=limite_sup_abs,
-                    step=0.1,
-                    format="%.2f años",
-                    key="graf_zoom_edad",
-                )
+                    edad_min_zoom, edad_max_zoom = st.slider(
+                        "🔎 Rango de la Ventana (Edad)",
+                        min_value=limite_inf_abs,
+                        max_value=limite_sup_abs,
+                        step=0.1,
+                        format="%.2f años",
+                        key="graf_zoom_edad",
+                    )
     else:
-        # Equipo: solo h (t_intermedia y vista no aplican)
-        h = st.slider(
-            "Factor de rapidez de deriva (h)",
-            min_value=0.1,
-            max_value=1.0,
-            step=0.05,
-            key="graf_h",
-            help="Rapidez de la deriva post-PB. Mayor = curva desciende más rápido.",
-        )
-        t_intermedia = 18.0
+        # [F2-5 fix] Equipo: h + t_intermedia visibles (paridad con sidebar
+        # original v2.2 donde t_intermedia era visible siempre).
+        # t_intermedia no afecta el gráfico de equipo (métrica per-atleta),
+        # pero mantiene consistencia visual con modo Individual.
+        col1, col2 = st.columns(2)
+        with col1:
+            h = st.slider(
+                "Factor de rapidez de deriva (h)",
+                min_value=0.1,
+                max_value=1.0,
+                step=0.05,
+                key="graf_h",
+                help="Rapidez de la deriva post-PB. Mayor = curva desciende más rápido.",
+            )
+        with col2:
+            _tint_atleta = st.session_state.get("graf_t_int_atleta_id")
+            if _tint_atleta != usuario_id or "graf_t_int" not in st.session_state:
+                st.session_state["graf_t_int"] = default_t_int
+                st.session_state["graf_t_int_atleta_id"] = usuario_id
+            else:
+                _cur = st.session_state["graf_t_int"]
+                if _cur < t0_f + 0.2 or _cur > t_peak_f - 0.2:
+                    st.session_state["graf_t_int"] = default_t_int
+            t_intermedia = st.slider(
+                "Edad intermedia a consultar",
+                min_value=t0_f,
+                max_value=t_peak_f,
+                step=0.1,
+                key="graf_t_int",
+                help="No afecta el gráfico de equipo (métrica per-atleta).",
+            )
         tipo_vista = "Macro (Historial Completo)"
         edad_min_zoom = 10.0
         edad_max_zoom = 25.0
@@ -1060,4 +1110,4 @@ def renderizar_tab_grafico(datos_sidebar):
         t0=t0, T0=T0, t_pb=t_pb, T_pb=T_pb,
     )
 
-# === FIN DEL ARCHIVO views_tab_grafico.py (v2.6) ===
+# === FIN DEL ARCHIVO views_tab_grafico.py (v2.7) ===
