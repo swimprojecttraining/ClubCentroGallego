@@ -237,7 +237,7 @@ def mostrar_vista_enrutador():
         if rol_usuario not in ["Entrenador", "Nadador"]:
             with tab_importar:
                 renderizar_tab_importar()
-            with tab_entrenador:
+            with tab_minimas:
                 renderizar_tab_minimas()
             with tab_asignaciones:
                 renderizar_tab_asignaciones()
