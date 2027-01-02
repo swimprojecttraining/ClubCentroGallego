@@ -1,6 +1,22 @@
 # =============================================================================
-# views_tab_grafico.py — v2.4 (Fase 2: refactorización incremental)
+# views_tab_grafico.py — v2.5 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.4:
+#   [F2-5] @st.fragment en bloque gráfico + sliders inline:
+#     - Sliders h, t_intermedia, vista+zoom movidos del sidebar a tab
+#     - Nuevo @st.fragment _bloque_grafico_fragment() que envuelve:
+#       * Sliders inline (3 cols: h, t_intermedia, vista + zoom condicional)
+#       * Motor matemático (k, curva) recalculado con sliders
+#       * Métricas, gráfico, tabla, export
+#     - Live update: mover slider → fragment rerunea → gráfico se actualiza
+#     - Session state keys: graf_h, graf_t_int, graf_vista,
+#       graf_zoom_fechas, graf_zoom_edad
+#     - Import añadido: get_usuario_por_id (zoom condicional)
+#     - renderizar_tab_grafico ahora solo hace: extract + refs + load data
+#       + llamada al fragment (fragment hace el render pesado)
+#     - Sliders h y t_intermedia + vista/zoom gestionados con reset
+#       automático si quedan fuera de bounds al cambiar atleta/prueba
+#
 # CAMBIOS vs v2.3:
 #   [F2-1] Carga de historial y cálculo de PB movidos del sidebar al gráfico:
 #     - Modo individual (no simulación): carga get_marcas_historicas() +
@@ -72,124 +88,204 @@ from conections_supabase_cache import (
     get_marcas_historicas_bulk,
     get_marcas_equipo,
     get_hitos_atleta,
+    get_usuario_por_id,  # [F2-5] para zoom condicional (Micro)
 )
 
-
-def renderizar_tab_grafico(datos_sidebar):
-    """
-    Renderiza el gráfico de rendimiento combinando proyecciones exponenciales,
-    datos históricos reales y referencias obtenidas desde Supabase.
-    """
-    # =====================================================================
-    # 1. EXTRACCIÓN DE VARIABLES Y CONTEXTO
-    # =====================================================================
+# =============================================================================
+# [F2-5] FRAGMENT — Bloque gráfico (sliders + math + plot + tabla + export)
+# =============================================================================
+# Al mover un slider dentro del fragment, solo esta función rerunea.
+# El sidebar no se toca. El graph se actualiza en vivo.
+#
+# Datos pre-computados en renderizar_tab_grafico (fuera del fragment):
+# - df_procesado, atletas_filtrados, df_bulk: cargados de BD (cache)
+# - ref_wr_data, m_wr: referencias de marcas_referencia
+# - t0, T0, t_pb, T_pb: derivados de historial o simulador
+#
+# Variables del scope capturadas en cada llamada (args):
+# - datos_sidebar: dict completo (para extraer más parámetros)
+# =============================================================================
+@st.fragment
+def _bloque_grafico_fragment(
+    datos_sidebar,
+    df_procesado,
+    atletas_filtrados,
+    df_bulk,
+    ref_wr_data,
+    m_wr,
+    t0, T0, t_pb, T_pb,
+):
+    # Extraer más cosas del dict
     modo_equipo = datos_sidebar.get("modo_equipo", False)
     simulacion_externa = datos_sidebar.get("simulacion_externa", False)
-    tipo_vista = datos_sidebar.get("tipo_vista", "Macro (Historial Completo)")
-    titulo_grafico = datos_sidebar.get("titulo_grafico", "Proyección de Rendimiento")
-
+    titulo_grafico = datos_sidebar.get(
+        "titulo_grafico", "Proyección de Rendimiento"
+    )
     t_peak = float(datos_sidebar.get("t_peak", 23.0))
     T_target = float(datos_sidebar.get("T_target", 0.0))
-    h = float(datos_sidebar.get("factor_h", 0.35))
-    t_intermedia = float(datos_sidebar.get("t_intermedia", 18.0))
-
     prueba = datos_sidebar.get(
         "prueba_seleccionada", datos_sidebar.get("titulo_grafico", "")
     )
-    genero = datos_sidebar.get("genero", datos_sidebar.get("genero_atleta", "M"))
+    genero = datos_sidebar.get(
+        "genero", datos_sidebar.get("genero_atleta", "M")
+    )
     categoria = datos_sidebar.get(
         "categoria", datos_sidebar.get("categoria_atleta", "")
     )
     usuario_id = datos_sidebar.get("usuario_id", datos_sidebar.get("id", ""))
     es_preinfantil = "Preinfantil" in categoria
-
-    edad_min_zoom = datos_sidebar.get("edad_min_zoom", 10.0)
-    edad_max_zoom = datos_sidebar.get("edad_max_zoom", 25.0)
-
-    st.session_state.nadador_seleccionado_nombre = datos_sidebar.get(
-        "nombre", "Atleta"
-    )
-    st.session_state.nadador_seleccionado_categoria = categoria
-    st.session_state.nadador_seleccionado_id = usuario_id
-
-    # =====================================================================
-    # 2. EXTRACCIÓN DE REFERENCIAS (UNA SOLA QUERY)
-    # =====================================================================
-    # CAMBIO v2.0: Antes se consultaba get_marcas_referencia 3 veces en el
-    # mismo render (una para m_wr, otra para dibujar, otra al final).
-    # Ahora: una sola vez, y se reutiliza el resultado en todo el cuerpo.
-    ref_wr_data = (
-        get_marcas_referencia(prueba=prueba, genero=genero, categoria=categoria)
-        or []
-    )
-
-    # Extracción defensiva de m_wr (por si la tabla no tiene el registro)
-    m_wr = 0.0
-    if ref_wr_data and isinstance(ref_wr_data[0], dict):
-        val_wr = ref_wr_data[0].get("m_wr")
-        if val_wr is not None:
-            try:
-                m_wr = float(val_wr)
-            except (ValueError, TypeError):
-                m_wr = 0.0
-
-    # Referencias que el sidebar ya calculó (fallback a 0 si no llegan)
     m_ano = float(datos_sidebar.get("m_ano", 0.0) or 0.0)
     m_panam_b = float(datos_sidebar.get("m_panam_b", 0.0) or 0.0)
     m_panam_a = float(datos_sidebar.get("m_panam_a", 0.0) or 0.0)
     m_wa_b = float(datos_sidebar.get("m_wa_b", 0.0) or 0.0)
     m_wa_a = float(datos_sidebar.get("m_wa_a", 0.0) or 0.0)
-    # Si el sidebar no trajo m_wr, usar el que trajimos de la BD
     if not m_wr:
         m_wr = float(datos_sidebar.get("m_wr", 0.0) or 0.0)
 
     # =====================================================================
-    # 3. RECOPILACIÓN DE DATOS Y MOTOR MATEMÁTICO (INDIVIDUAL)
+    # SLIDERS INLINE (antes en sidebar §10 y §9)
     # =====================================================================
-    df_procesado = pd.DataFrame()
-    atletas_filtrados = []
+    st.markdown("#### ⚙️ Ajustes de proyección")
 
-    if modo_equipo:
-        atletas_filtrados = datos_sidebar.get("lista_atletas_filtrados", [])
-        if not atletas_filtrados:
-            st.warning(
-                "No se encontraron atletas activos con los criterios de "
-                "segmentación elegidos."
+    # h — siempre visible (afecta individual + equipo + simulación)
+    if "graf_h" not in st.session_state:
+        st.session_state["graf_h"] = 0.35
+
+    # t_intermedia y vista — solo aplican a individual/simulación (equipo
+    # siempre usa vista Macro-like y no usa t_intermedia)
+    if not modo_equipo:
+        t0_f = float(t0) if t0 > 0 else 10.0
+        t_peak_f = float(t_peak)
+        default_t_int = round((t0_f + t_peak_f) / 2, 1)
+
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            h = st.slider(
+                "Factor de rapidez de deriva (h)",
+                min_value=0.1,
+                max_value=1.0,
+                step=0.05,
+                key="graf_h",
+                help="Rapidez de la deriva post-PB. Mayor = curva desciende más rápido.",
             )
-            return
+        with col2:
+            if "graf_t_int" not in st.session_state:
+                st.session_state["graf_t_int"] = default_t_int
+            else:
+                _cur = st.session_state["graf_t_int"]
+                if _cur < t0_f or _cur > t_peak_f:
+                    st.session_state["graf_t_int"] = default_t_int
+            t_intermedia = st.slider(
+                "Edad intermedia a consultar",
+                min_value=t0_f,
+                max_value=t_peak_f,
+                step=0.1,
+                key="graf_t_int",
+            )
+        with col3:
+            tipo_vista = st.selectbox(
+                "Enfoque del Gráfico",
+                ["Macro (Historial Completo)", "Micro (Ventana Anual)"],
+                key="graf_vista",
+            )
+
+        # Zoom condicional si vista == Micro
+        edad_min_zoom = 10.0
+        edad_max_zoom = 25.0
+        if tipo_vista == "Micro (Ventana Anual)":
+            user = get_usuario_por_id(usuario_id) if usuario_id else None
+            if user and user.get("fecha_nacimiento"):
+                birth_date = datetime.date.fromisoformat(
+                    str(user["fecha_nacimiento"])[:10]
+                )
+                min_date = birth_date + datetime.timedelta(
+                    days=int(float(t0) * 365.25)
+                )
+                max_date = birth_date + datetime.timedelta(
+                    days=int(float(t_peak) * 365.25)
+                )
+                año_actual = datetime.date.today().year
+                if año_actual < min_date.year:
+                    año_actual = min_date.year
+                elif año_actual > max_date.year:
+                    año_actual = max_date.year
+                default_start = max(min_date, datetime.date(año_actual, 1, 1))
+                default_end = min(max_date, datetime.date(año_actual, 12, 31))
+
+                if "graf_zoom_fechas" not in st.session_state:
+                    st.session_state["graf_zoom_fechas"] = (
+                        default_start, default_end,
+                    )
+                else:
+                    _cur = st.session_state["graf_zoom_fechas"]
+                    if not (
+                        isinstance(_cur, tuple)
+                        and len(_cur) == 2
+                        and min_date <= _cur[0] <= _cur[1] <= max_date
+                    ):
+                        st.session_state["graf_zoom_fechas"] = (
+                            default_start, default_end,
+                        )
+
+                rango_fechas = st.slider(
+                    "🔎 Rango de la Ventana (Fechas)",
+                    min_value=min_date,
+                    max_value=max_date,
+                    step=datetime.timedelta(days=1),
+                    format="DD/MM/YYYY",
+                    key="graf_zoom_fechas",
+                )
+                edad_min_zoom = (rango_fechas[0] - birth_date).days / 365.25
+                edad_max_zoom = (rango_fechas[1] - birth_date).days / 365.25
+            else:
+                limite_inf_abs = float(t0)
+                limite_sup_abs = float(t_peak)
+                rango_def_min = max(
+                    limite_inf_abs, min(float(t_pb), limite_sup_abs)
+                )
+                rango_def_max = min(rango_def_min + 1.0, limite_sup_abs)
+
+                if "graf_zoom_edad" not in st.session_state:
+                    st.session_state["graf_zoom_edad"] = (
+                        rango_def_min, rango_def_max,
+                    )
+                else:
+                    _cur = st.session_state["graf_zoom_edad"]
+                    if not (
+                        isinstance(_cur, tuple)
+                        and len(_cur) == 2
+                        and limite_inf_abs <= _cur[0] <= _cur[1] <= limite_sup_abs
+                    ):
+                        st.session_state["graf_zoom_edad"] = (
+                            rango_def_min, rango_def_max,
+                        )
+
+                edad_min_zoom, edad_max_zoom = st.slider(
+                    "🔎 Rango de la Ventana (Edad)",
+                    min_value=limite_inf_abs,
+                    max_value=limite_sup_abs,
+                    step=0.1,
+                    format="%.2f años",
+                    key="graf_zoom_edad",
+                )
     else:
-        if simulacion_externa:
-            t0 = float(datos_sidebar.get("t0", 10.0))
-            T0 = float(datos_sidebar.get("T0", 0.0))
-            t_pb = float(datos_sidebar.get("t_pb", 12.0))
-            T_pb = float(datos_sidebar.get("T_pb", 0.0))
-            if T0 == 0.0 or T_pb == 0.0:
-                st.info(
-                    "Ingrese valores válidos en el simulador del panel "
-                    "lateral (T0 y T_pb)."
-                )
-                return
-        else:
-            # [F2-1] Carga de historial y cálculo de PB movidos aquí (antes en
-            # el sidebar §7 — redundante porque el gráfico re-computaba).
-            # get_marcas_historicas está cacheada globalmente (ttl 300s).
-            datos_hist = get_marcas_historicas(usuario_id, prueba)
-            if not datos_hist:
-                st.info(
-                    "No hay marcas históricas registradas para este nadador "
-                    "en la prueba seleccionada."
-                )
-                return
-            df_procesado = pd.DataFrame(datos_hist).rename(
-                columns={
-                    "edad": "Edad",
-                    "tiempo": "Tiempo",
-                    "nota": "Evento / Fecha",
-                }
-            )
-            t0, T0, t_pb, T_pb = procesar_mejor_marca_historica(df_procesado)
+        # Equipo: solo h (t_intermedia y vista no aplican)
+        h = st.slider(
+            "Factor de rapidez de deriva (h)",
+            min_value=0.1,
+            max_value=1.0,
+            step=0.05,
+            key="graf_h",
+            help="Rapidez de la deriva post-PB. Mayor = curva desciende más rápido.",
+        )
+        t_intermedia = 18.0
+        tipo_vista = "Macro (Historial Completo)"
+        edad_min_zoom = 10.0
+        edad_max_zoom = 25.0
 
-    # Variables de compatibilidad para dibujado individual
+    # =====================================================================
+    # MOTOR MATEMÁTICO (individual)
+    # =====================================================================
     if not modo_equipo:
         val_T0 = T0
         val_T_pb = T_pb
@@ -203,7 +299,7 @@ def renderizar_tab_grafico(datos_sidebar):
         T_intermedia_val = np.interp(t_intermedia, edades_curva, tiempos_curva)
 
     # =====================================================================
-    # 4. ENCABEZADOS E INTERFAZ (MÉTRICAS)
+    # ENCABEZADOS Y MÉTRICAS
     # =====================================================================
     if simulacion_externa:
         st.warning(
@@ -233,126 +329,62 @@ def renderizar_tab_grafico(datos_sidebar):
             )
 
     # =====================================================================
-    # 5. LIENZO Y DIBUJO ESTÉTICO
+    # LIENZO Y DIBUJO
     # =====================================================================
     fig = plt.figure(figsize=(8.5, 11.0))
     ax = fig.add_axes([0.14, 0.58, 0.72, 0.33])
     formateador_eje_y = FuncFormatter(lambda x, pos: formatear_a_minutos(x))
     ax.yaxis.set_major_formatter(formateador_eje_y)
 
-    # -------------------------------------------------------------
-    # MODO EQUIPO - ARQUITECTURA NATIVA (EXTRACCIÓN + VALLES)
-    # -------------------------------------------------------------
     df_global_marcas_reconstruido = []
 
-# === FIN PARTE 1/2 ===
-# NO GUARDES AÚN — CONTINÚA CON LA PARTE 2/2 EN EL SIGUIENTE MENSAJE
-
     if modo_equipo:
-        # =====================================================================
-        # CAMBIO v2.0 (fix 4.2): UNA SOLA QUERY para todos los atletas
-        # =====================================================================
-        # ANTES (v1.0): bucle for → una query por atleta (N+1).
-        # AHORA (v2.0): una sola query con .in_() + filtrado en pandas.
-        ids_tuple = tuple(
-            a.get("usuario_id") or a.get("id")
-            for a in atletas_filtrados
-            if a.get("usuario_id") or a.get("id")
-        )
-
-        if not ids_tuple:
-            st.warning("No hay atletas válidos con IDs para consultar.")
-            plt.close(fig)
-            return
-
-        df_bulk = get_marcas_historicas_bulk(ids_tuple, prueba)
-
-        if df_bulk.empty:
-            st.info(
-                f"Ninguno de los atletas seleccionados tiene marcas "
-                f"registradas para: {prueba}."
-            )
-            plt.close(fig)
-            return
-
-        # Normalización por si el campo 'prueba' viniera con espacios/mayúsculas
-        if "prueba" in df_bulk.columns:
-            df_bulk = df_bulk[
-                df_bulk["prueba"].astype(str).str.strip().str.lower()
-                == prueba.strip().lower()
-            ].copy()
-
-        if df_bulk.empty:
-            st.info(
-                f"Ninguno de los atletas seleccionados tiene marcas "
-                f"registradas para: {prueba}."
-            )
-            plt.close(fig)
-            return
-
-        # Aseguramos tipos numéricos
-        df_bulk["Tiempo"] = pd.to_numeric(df_bulk["tiempo"], errors="coerce")
-        df_bulk["Edad"] = pd.to_numeric(df_bulk["edad"], errors="coerce")
-        df_bulk = df_bulk.dropna(subset=["Tiempo", "Edad"])
-
+        # --- MODO EQUIPO ---
         colores = plt.get_cmap("tab10", max(1, len(atletas_filtrados)))
         hay_datos_visibles = False
         linea_fisiologica_anotada = False
-
         todas_las_edades_0 = []
         todos_los_tiempos_colectivo = []
         datos_atletas_cargados = []
 
-        # --- 1. PROCESAMIENTO: agrupación en memoria (sin más queries) ---
         for idx, atl in enumerate(atletas_filtrados):
             a_id = atl.get("usuario_id") or atl.get("id")
             a_nom = atl.get("nombre", f"Atleta {idx+1}")
-
             df_atl_m = df_bulk[df_bulk["usuario_id"] == a_id].copy()
             if df_atl_m.empty:
                 continue
-
             df_atl_m = df_atl_m.rename(
                 columns={"nota": "Evento / Fecha"}
             )[["Edad", "Tiempo", "Evento / Fecha"]].sort_values(
                 by="Edad"
             ).reset_index(drop=True)
-
             if df_atl_m.empty:
                 continue
-
             hay_datos_visibles = True
             todas_las_edades_0.append(float(df_atl_m.iloc[0]["Edad"]))
             todos_los_tiempos_colectivo.extend(df_atl_m["Tiempo"].tolist())
             datos_atletas_cargados.append(
                 {"nom": a_nom, "df": df_atl_m, "color": colores(idx)}
             )
-
             df_export = df_atl_m.copy()
             df_export["Atleta"] = a_nom
             df_global_marcas_reconstruido.append(df_export)
 
-        # --- 2. RENDERIZADO: gráfico único (FUERA DEL BUCLE) ---
         if hay_datos_visibles:
             edad_0_min_colectivo = min(todas_las_edades_0)
             lim_x_min = max(4.0, edad_0_min_colectivo - 0.5)
             lim_x_max = t_peak + 1.0
             ax.set_xlim(lim_x_min, lim_x_max)
-
-            # Límites Y (usamos ref_wr_data ya cargado al inicio → 0 queries extra)
             peor_tiempo = max(todos_los_tiempos_colectivo)
             mejor_tiempo = min(todos_los_tiempos_colectivo)
             lim_y_inferior = m_wr * 0.92 if m_wr else mejor_tiempo * 0.95
             lim_y_superior = peor_tiempo * 1.05
             ax.set_ylim(lim_y_inferior, lim_y_superior)
 
-            # Dibujado de atletas y curvas
             for item in datos_atletas_cargados:
                 df_atl_m = item["df"]
                 color_curr = item["color"]
                 a_nom = item["nom"]
-
-                # Algoritmo de Valles
                 t0_i, T0_i, t_pb_i, T_pb_i = procesar_mejor_marca_historica(
                     df_atl_m
                 )
@@ -366,16 +398,12 @@ def renderizar_tab_grafico(datos_sidebar):
                     edades_curva_i, t0_i, T0_i, t_pb_i, T_pb_i,
                     t_peak, T_target, k_i, h
                 )
-
-                # Plot fisiológico
                 ax.plot(
                     edades_curva_i, tiempos_curva_i,
                     color="#7F8C8D", linestyle=":", linewidth=1.2,
                     label="Proyección" if not linea_fisiologica_anotada else ""
                 )
                 linea_fisiologica_anotada = True
-
-                # Plot Atleta
                 ax.plot(
                     df_atl_m["Edad"], df_atl_m["Tiempo"],
                     color=color_curr, linestyle="-", linewidth=1.5,
@@ -391,12 +419,9 @@ def renderizar_tab_grafico(datos_sidebar):
                     edgecolor="black", s=80, linewidths=0.5, zorder=5
                 )
 
-            # CAMBIO v2.0 (fix 4.1): usamos ref_wr_data ya cargado arriba
             dibujar_lineas_referencia(
                 ax, ref_wr_data, lim_x_min, lim_x_max, peor_tiempo
             )
-
-            # Finalización
             ax.set_title(
                 f"Análisis Comparativo de Equipo - {titulo_grafico}",
                 fontsize=12, pad=10
@@ -417,11 +442,8 @@ def renderizar_tab_grafico(datos_sidebar):
             )
             plt.close(fig)
             return
-
-    # -------------------------------------------------------------
-    # MODO INDIVIDUAL O SIMULACIÓN
-    # -------------------------------------------------------------
     else:
+        # --- MODO INDIVIDUAL O SIMULACIÓN ---
         todos_los_tiempos_ind = [T0, T_pb, T_target]
         if not simulacion_externa and len(df_procesado) > 0:
             todos_los_tiempos_ind.extend(df_procesado["Tiempo"].tolist())
@@ -431,22 +453,18 @@ def renderizar_tab_grafico(datos_sidebar):
             tiempos_curva_ventana = calcular_curva_atleta(
                 edades_ventana, t0, T0, t_pb, T_pb, t_peak, T_target, k, h
             ).tolist()
-
             tiempos_reales_ventana = []
             if not simulacion_externa and len(df_procesado) > 0:
                 for _, row in df_procesado.iterrows():
                     if edad_min_zoom <= row["Edad"] <= edad_max_zoom:
                         tiempos_reales_ventana.append(row["Tiempo"])
-
             todos_tiempos_v = tiempos_curva_ventana + tiempos_reales_ventana
-
             if todos_tiempos_v:
                 t_min_v = min(todos_tiempos_v)
                 t_max_v = max(todos_tiempos_v)
             else:
                 t_min_v = min(tiempos_curva)
                 t_max_v = max(tiempos_curva)
-
             margen_y = max(0.5, (t_max_v - t_min_v) * 0.15)
             lim_y_inferior = t_min_v - margen_y
             lim_y_superior = t_max_v + margen_y
@@ -459,13 +477,11 @@ def renderizar_tab_grafico(datos_sidebar):
                 else min(todos_los_tiempos_ind) * 0.90
             )
             lim_y_superior = peor_tiempo_ind + (peor_tiempo_ind * 0.08)
-
             if len(df_procesado) > 0:
                 min_edad_real = float(df_procesado["Edad"].min())
                 lim_x_min = min(float(t0), min_edad_real) - 0.5
             else:
                 lim_x_min = max(4.0, float(t0) - 0.5)
-
             lim_x_max = t_peak + 1.0
 
         ax.set_xlim(lim_x_min, lim_x_max)
@@ -476,16 +492,11 @@ def renderizar_tab_grafico(datos_sidebar):
         if usuario_id and tipo_vista == "Micro (Ventana Anual)":
             datos_atleta = get_hitos_atleta(usuario_id)
             if datos_atleta:
-                # CAMBIO v2.0: get_hitos_atleta devuelve {"hitos": [...]} sin
-                # fecha_nacimiento. La pedimos aparte vía session_state o
-                # desde el sidebar para no duplicar query.
                 fecha_nac_str = st.session_state.get(
                     "nadador_seleccionado_fecha_nacimiento"
                 )
                 if not fecha_nac_str:
-                    # Fallback: leer fecha de nacimiento desde el dict
                     fecha_nac_str = datos_sidebar.get("fecha_nacimiento")
-
                 if fecha_nac_str:
                     try:
                         fecha_nacimiento_real = datetime.date.fromisoformat(
@@ -495,21 +506,18 @@ def renderizar_tab_grafico(datos_sidebar):
                         fecha_nacimiento_real = None
                 else:
                     fecha_nacimiento_real = None
-
                 if fecha_nacimiento_real:
                     for hito in datos_atleta.get("hitos", []):
                         try:
                             comp_info = hito.get("catalogo_competencias")
                             if not comp_info:
                                 continue
-
                             fecha_comp_str = (
                                 comp_info.get("fecha_inicio")
                                 or comp_info.get("fecha")
                             )
                             if not fecha_comp_str:
                                 continue
-
                             if isinstance(fecha_comp_str, str):
                                 fecha_evento_real = datetime.date.fromisoformat(
                                     fecha_comp_str[:10]
@@ -524,25 +532,21 @@ def renderizar_tab_grafico(datos_sidebar):
                                 )
                             else:
                                 continue
-
                             dias_de_vida = (
                                 fecha_evento_real - fecha_nacimiento_real
                             ).days
                             edad_hito_calculada = dias_de_vida / 365.25
-
                             if lim_x_min <= edad_hito_calculada <= lim_x_max:
                                 es_elegible = hito.get("elegible", True)
                                 color_linea = (
                                     "#2ECC71" if es_elegible else "#E74C3C"
                                 )
                                 estilo_linea = "--" if es_elegible else ":"
-
                                 ax.axvline(
                                     x=edad_hito_calculada, color=color_linea,
                                     linestyle=estilo_linea, linewidth=0.7,
                                     alpha=0.6, zorder=5
                                 )
-
                                 y_pos = lim_y_inferior + (
                                     (lim_y_superior - lim_y_inferior) * 0.03
                                 )
@@ -555,7 +559,6 @@ def renderizar_tab_grafico(datos_sidebar):
                                     if len(nombre_evento) > 18
                                     else nombre_evento
                                 )
-
                                 ax.text(
                                     x=edad_hito_calculada + 0.015,
                                     y=y_pos,
@@ -565,12 +568,10 @@ def renderizar_tab_grafico(datos_sidebar):
                                     weight="light", rotation=90,
                                     va="bottom", ha="left", alpha=0.85, zorder=6
                                 )
-
                                 tiempo_proyectado_val = calcular_curva_atleta(
                                     [edad_hito_calculada], t0, T0, t_pb, T_pb,
                                     t_peak, T_target, k, h
                                 )[0]
-
                                 datos_tabla_micro.append({
                                     "Competencia / Evento": nombre_evento,
                                     "Fecha": fecha_evento_real.strftime('%d/%m/%Y'),
@@ -581,7 +582,6 @@ def renderizar_tab_grafico(datos_sidebar):
                                 })
                         except Exception:
                             pass
-
         if datos_tabla_micro:
             datos_tabla_micro.sort(
                 key=lambda x: float(x["Edad"].replace(" a", "").strip())
@@ -591,7 +591,6 @@ def renderizar_tab_grafico(datos_sidebar):
             edades_curva, tiempos_curva,
             color="#007A87", linewidth=1.8, label="Proyección Fisiológica"
         )
-
         if not simulacion_externa and len(df_procesado) > 0:
             ax.plot(
                 df_procesado["Edad"], df_procesado["Tiempo"],
@@ -623,7 +622,6 @@ def renderizar_tab_grafico(datos_sidebar):
             ax.axvline(
                 x=t0, color="#7F8C8D", linestyle=":", linewidth=0.7, alpha=0.5
             )
-
         if lim_x_min <= t_pb <= lim_x_max and lim_y_inferior <= T_pb <= lim_y_superior:
             ax.scatter(
                 t_pb, T_pb, color="#F1C40F", marker="*", edgecolor="black",
@@ -637,7 +635,6 @@ def renderizar_tab_grafico(datos_sidebar):
             ax.axvline(
                 x=t_pb, color="red", linestyle="--", linewidth=0.7, alpha=0.4
             )
-
         if (
             lim_x_min <= t_intermedia <= lim_x_max
             and lim_y_inferior <= T_intermedia_val <= lim_y_superior
@@ -656,7 +653,6 @@ def renderizar_tab_grafico(datos_sidebar):
                 x=t_intermedia, color="red", linestyle=":",
                 linewidth=0.7, alpha=0.4
             )
-
         if lim_x_min <= t_peak <= lim_x_max and lim_y_inferior <= T_target <= lim_y_superior:
             ax.scatter(
                 t_peak, T_target, color="#2ECC71", marker="s",
@@ -673,7 +669,6 @@ def renderizar_tab_grafico(datos_sidebar):
                 alpha=0.5
             )
 
-        # CAMBIO v2.0 (fix 4.1): usamos ref_wr_data ya cargado (0 queries extra)
         if not es_preinfantil:
             dibujar_lineas_referencia(ax, ref_wr_data, lim_x_min, lim_x_max)
 
@@ -689,7 +684,6 @@ def renderizar_tab_grafico(datos_sidebar):
                 f"Categoría: {st.session_state.nadador_seleccionado_categoria}",
                 fontsize=12, pad=10
             )
-
         ax.set_xlabel("Edad del Atleta (Años)", fontsize=9.5)
         ax.set_ylabel("Tiempo de Carrera (Segundos)", fontsize=9.5)
         ax.grid(
@@ -697,16 +691,12 @@ def renderizar_tab_grafico(datos_sidebar):
             color="#CCD1D1", linewidth=0.5
         )
         ax.set_axisbelow(True)
-
         tamano_leyenda = 6.5 if tipo_vista == "Micro (Ventana Anual)" else 8
         ax.legend(loc="upper right", fontsize=tamano_leyenda, framealpha=0.8)
 
-        # -------------------------------------------------------------
-        # TABLA NATIVA INFERIOR
-        # -------------------------------------------------------------
+        # Tabla inferior
         df_table_render = None
         es_modo_micro_tabla = (tipo_vista == "Micro (Ventana Anual)")
-
         if es_modo_micro_tabla:
             if datos_tabla_micro:
                 df_table_render = pd.DataFrame(datos_tabla_micro)
@@ -727,13 +717,7 @@ def renderizar_tab_grafico(datos_sidebar):
                     ["Edad", "Tiempo", "Evento / Fecha"]
                 ].copy()
                 wr_referencia_real = m_wr
-
-                # CAMBIO v2.0: si no hay WR, la columna WA se marca con "-"
-                # en lugar de mostrar ceros silenciosos.
                 if wr_referencia_real and wr_referencia_real > 0:
-                    # [F2-11] Vectorizado — reemplaza .apply() fila por fila.
-                    # La función escalar calcular_puntos_wa() queda como fallback
-                    # para cálculos puntuales (no en tablas).
                     df_table_render["WA"] = calcular_puntos_wa_vectorizado(
                         df_table_render["Tiempo"].values,
                         wr_referencia_real,
@@ -749,14 +733,12 @@ def renderizar_tab_grafico(datos_sidebar):
                     df_table_render = df_table_render[
                         ["Edad", "Tiempo", "WA", "Evento / Fecha"]
                     ]
-
                 df_table_render["Edad"] = df_table_render["Edad"].map(
                     lambda x: f"{x:.2f} a"
                 )
                 df_table_render["Tiempo"] = df_table_render["Tiempo"].apply(
                     formatear_a_minutos
                 )
-
                 anchos_columnas = [0.13, 0.13, 0.14, 0.60]
             else:
                 df_table_render = pd.DataFrame([{
@@ -802,12 +784,10 @@ def renderizar_tab_grafico(datos_sidebar):
                     df_table_render = df_table_render.iloc[:32]
                 df_bloque_izq = df_table_render.iloc[:limite_filas_por_bloque]
                 df_bloque_der = df_table_render.iloc[limite_filas_por_bloque:]
-
                 anchos_doble = (
                     anchos_columnas if es_modo_micro_tabla
                     else [0.15, 0.15, 0.16, 0.54]
                 )
-
                 ax_table1 = fig.add_axes([0.14, 0.054, 0.34, 0.48])
                 ax_table1.axis('off')
                 mpl_table1 = ax_table1.table(
@@ -818,7 +798,6 @@ def renderizar_tab_grafico(datos_sidebar):
                     colWidths=anchos_doble,
                 )
                 estilizar_tabla_nativo(mpl_table1)
-
                 ax_table2 = fig.add_axes([0.52, 0.054, 0.34, 0.54])
                 ax_table2.axis('off')
                 mpl_table2 = ax_table2.table(
@@ -833,7 +812,7 @@ def renderizar_tab_grafico(datos_sidebar):
         st.pyplot(fig, width="stretch")
 
     # =====================================================================
-    # 6. CENTRO DE EXPORTACIÓN
+    # CENTRO DE EXPORTACIÓN (dentro del fragment)
     # =====================================================================
     st.markdown("---")
     st.markdown("### 🖨️ Centro de Exportación de Reportes y Gráficos")
@@ -844,9 +823,10 @@ def renderizar_tab_grafico(datos_sidebar):
     )
 
     if tiene_datos_export:
-        # Unimos las datas reconstruidas si es modo equipo
         if modo_equipo:
-            export_df = pd.concat(df_global_marcas_reconstruido, ignore_index=True)
+            export_df = pd.concat(
+                df_global_marcas_reconstruido, ignore_index=True
+            )
         else:
             export_df = df_procesado.copy()
             export_df["Atleta"] = st.session_state.nadador_seleccionado_nombre
@@ -854,7 +834,6 @@ def renderizar_tab_grafico(datos_sidebar):
         csv_data = export_df.to_csv(index=False).encode('utf-8')
 
         c1, c2, c3 = st.columns(3)
-
         with c1:
             st.download_button(
                 label="⬇️ Descargar Datos Históricos (CSV)",
@@ -870,13 +849,11 @@ def renderizar_tab_grafico(datos_sidebar):
             buf = io.BytesIO()
             fig.savefig(buf, format="png", dpi=300, bbox_inches='tight')
             buf.seek(0)
-
             nombre_archivo = (
                 f"Grafico_Equipo_{prueba}_{categoria}.png"
                 if modo_equipo
                 else f"Grafico_{st.session_state.nadador_seleccionado_nombre}_{prueba}.png"
             )
-
             st.download_button(
                 label="⬇️ Descargar Gráfico (Alta Resolución)",
                 data=buf,
@@ -902,12 +879,155 @@ def renderizar_tab_grafico(datos_sidebar):
             "reales para exportar en este modo."
         )
 
-    # =====================================================================
-    # 7. CIERRE DE LA FIGURA (FIX v2.0 — evitar memory leak)
-    # =====================================================================
-    # CAMBIO v2.0 (fix 4.3): plt.close(fig) al final para liberar memoria.
-    # Antes, cada rerun dejaba una figura matplotlib en memoria (~1-5 MB).
-    # Con sesiones largas o muchos usuarios concurrentes, esto acumulaba.
     plt.close(fig)
 
-# === FIN DEL ARCHIVO views_tab_grafico.py (v2.4) ===
+def renderizar_tab_grafico(datos_sidebar):
+    """
+    [F2-5] Renderiza tab Gráfico.
+    Sliders graph-only (h, t_intermedia, vista+zoom) ahora inline en tab,
+    gestionados por @st.fragment _bloque_grafico_fragment().
+    renderizar_tab_grafico solo: extrae vars, refs, carga datos, llama fragment.
+    """
+    # =====================================================================
+    # 1. EXTRACCIÓN DE VARIABLES Y CONTEXTO
+    # =====================================================================
+    modo_equipo = datos_sidebar.get("modo_equipo", False)
+    simulacion_externa = datos_sidebar.get("simulacion_externa", False)
+    # [F2-5] tipo_vista, factor_h, t_intermedia, edad_min_zoom, edad_max_zoom
+    # → gestionados por sliders en el fragment.
+    titulo_grafico = datos_sidebar.get(
+        "titulo_grafico", "Proyección de Rendimiento"
+    )
+    t_peak = float(datos_sidebar.get("t_peak", 23.0))
+    T_target = float(datos_sidebar.get("T_target", 0.0))
+
+    prueba = datos_sidebar.get(
+        "prueba_seleccionada", datos_sidebar.get("titulo_grafico", "")
+    )
+    genero = datos_sidebar.get(
+        "genero", datos_sidebar.get("genero_atleta", "M")
+    )
+    categoria = datos_sidebar.get(
+        "categoria", datos_sidebar.get("categoria_atleta", "")
+    )
+    usuario_id = datos_sidebar.get("usuario_id", datos_sidebar.get("id", ""))
+    es_preinfantil = "Preinfantil" in categoria
+
+    st.session_state.nadador_seleccionado_nombre = datos_sidebar.get(
+        "nombre", "Atleta"
+    )
+    st.session_state.nadador_seleccionado_categoria = categoria
+    st.session_state.nadador_seleccionado_id = usuario_id
+
+    # =====================================================================
+    # 2. EXTRACCIÓN DE REFERENCIAS
+    # =====================================================================
+    ref_wr_data = (
+        get_marcas_referencia(prueba=prueba, genero=genero, categoria=categoria)
+        or []
+    )
+    m_wr = 0.0
+    if ref_wr_data and isinstance(ref_wr_data[0], dict):
+        val_wr = ref_wr_data[0].get("m_wr")
+        if val_wr is not None:
+            try:
+                m_wr = float(val_wr)
+            except (ValueError, TypeError):
+                m_wr = 0.0
+
+    m_ano = float(datos_sidebar.get("m_ano", 0.0) or 0.0)
+    m_panam_b = float(datos_sidebar.get("m_panam_b", 0.0) or 0.0)
+    m_panam_a = float(datos_sidebar.get("m_panam_a", 0.0) or 0.0)
+    m_wa_b = float(datos_sidebar.get("m_wa_b", 0.0) or 0.0)
+    m_wa_a = float(datos_sidebar.get("m_wa_a", 0.0) or 0.0)
+    if not m_wr:
+        m_wr = float(datos_sidebar.get("m_wr", 0.0) or 0.0)
+
+    # =====================================================================
+    # 3. CARGA DE DATOS (checks + DB; fragment hace el render pesado)
+    # =====================================================================
+    df_procesado = pd.DataFrame()
+    atletas_filtrados = []
+    df_bulk = None
+    t0, T0, t_pb, T_pb = 0.0, 0.0, 0.0, 0.0
+
+    if modo_equipo:
+        atletas_filtrados = datos_sidebar.get("lista_atletas_filtrados", [])
+        if not atletas_filtrados:
+            st.warning(
+                "No se encontraron atletas activos con los criterios de "
+                "segmentación elegidos."
+            )
+            return
+        ids_tuple = tuple(
+            a.get("usuario_id") or a.get("id")
+            for a in atletas_filtrados
+            if a.get("usuario_id") or a.get("id")
+        )
+        if not ids_tuple:
+            st.warning("No hay atletas válidos con IDs para consultar.")
+            return
+        df_bulk = get_marcas_historicas_bulk(ids_tuple, prueba)
+        if df_bulk.empty:
+            st.info(
+                f"Ninguno de los atletas seleccionados tiene marcas "
+                f"registradas para: {prueba}."
+            )
+            return
+        if "prueba" in df_bulk.columns:
+            df_bulk = df_bulk[
+                df_bulk["prueba"].astype(str).str.strip().str.lower()
+                == prueba.strip().lower()
+            ].copy()
+        if df_bulk.empty:
+            st.info(
+                f"Ninguno de los atletas seleccionados tiene marcas "
+                f"registradas para: {prueba}."
+            )
+            return
+        df_bulk["Tiempo"] = pd.to_numeric(df_bulk["tiempo"], errors="coerce")
+        df_bulk["Edad"] = pd.to_numeric(df_bulk["edad"], errors="coerce")
+        df_bulk = df_bulk.dropna(subset=["Tiempo", "Edad"])
+    else:
+        if simulacion_externa:
+            t0 = float(datos_sidebar.get("t0", 10.0))
+            T0 = float(datos_sidebar.get("T0", 0.0))
+            t_pb = float(datos_sidebar.get("t_pb", 12.0))
+            T_pb = float(datos_sidebar.get("T_pb", 0.0))
+            if T0 == 0.0 or T_pb == 0.0:
+                st.info(
+                    "Ingrese valores válidos en el simulador del panel "
+                    "lateral (T0 y T_pb)."
+                )
+                return
+        else:
+            datos_hist = get_marcas_historicas(usuario_id, prueba)
+            if not datos_hist:
+                st.info(
+                    "No hay marcas históricas registradas para este nadador "
+                    "en la prueba seleccionada."
+                )
+                return
+            df_procesado = pd.DataFrame(datos_hist).rename(
+                columns={
+                    "edad": "Edad",
+                    "tiempo": "Tiempo",
+                    "nota": "Evento / Fecha",
+                }
+            )
+            t0, T0, t_pb, T_pb = procesar_mejor_marca_historica(df_procesado)
+
+    # =====================================================================
+    # 4. LLAMADA AL FRAGMENT (sliders + math + plot + tabla + export)
+    # =====================================================================
+    _bloque_grafico_fragment(
+        datos_sidebar=datos_sidebar,
+        df_procesado=df_procesado,
+        atletas_filtrados=atletas_filtrados,
+        df_bulk=df_bulk,
+        ref_wr_data=ref_wr_data,
+        m_wr=m_wr,
+        t0=t0, T0=T0, t_pb=t_pb, T_pb=T_pb,
+    )
+
+# === FIN DEL ARCHIVO views_tab_grafico.py (v2.5) ===
