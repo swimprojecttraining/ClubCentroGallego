@@ -1,5 +1,16 @@
 # =============================================================================
-# views_sidebar.py — v2.1 (Fase 1: refactorización incremental)# =============================================================================
+# views_sidebar.py — v2.2 (Fase 2: refactorización incremental)
+# =============================================================================
+# CAMBIOS vs v2.1:
+#   [F2-1] Carga de historial y cálculo de PB movidos al gráfico:
+#     - §7: eliminado get_marcas_historicas() + procesar_mejor_marca_historica()
+#     - §7: eliminado session_state[_hist_sidebar_*] cache
+#     - §8: sliders en modo normal muestran fallback (m_wr derivados) + caption
+#     - §11: df_procesado se retorna vacío (gráfico lo carga on-demand)
+#   [F2-43] Reemplazo uniforme: use_container_width=True → width="stretch"
+#           (sidebar no tenía ocurrencias)
+#
+# CAMBIOS vs v2.1:
 #   v2.1 (2026-10-12) — Compatibilidad con login_general_app v2.0:
 #     - Check de conexión migrado de st.session_state["supabase"] a get_db()
 #
@@ -541,8 +552,6 @@ def renderizar_sidebar_completo():
       except Exception as e:
         st.sidebar.error(f"Error cargando los filtros secundarios: {e}")
 
-# === FIN PARTE 1/3 ===
-# NO GUARDES AÚN — CONTINÚA CON LA PARTE 2/3 EN EL SIGUIENTE MENSAJE
 
   # -------------------------------------------------------------
   # 6. EXTRACCIÓN ALINEADA CON 'marcas_referencia'
@@ -630,57 +639,25 @@ def renderizar_sidebar_completo():
       st.error(f"Error extrayendo marcas de la categoría: {e}")
 
   # -------------------------------------------------------------
-  # 7. MODO SIMULACIÓN Y EXTRACCIÓN HISTÓRICA DE PB
+  # 7. MODO SIMULACIÓN
   # -------------------------------------------------------------
+  # [F2-1] Carga de historial y cálculo de PB movidos al gráfico.
+  # Antes (v2.0-v2.1): el sidebar cargaba marcas_historicas por (atleta,
+  # prueba) y calculaba t0/T0/t_pb/T_pb incluso en modo equipo (donde el
+  # gráfico usa get_marcas_historicas_bulk) y en simulación externa (donde
+  # el gráfico usa los valores de los sliders). Además el gráfico
+  # recomputaba procesar_mejor_marca_historica de forma redundante.
+  # Ahora: los sliders usan fallback derivado de m_wr; el gráfico carga
+  # el historial solo cuando realmente lo necesita (modo individual, no
+  # simulación).
   spc()
   st.sidebar.subheader("🚨 Simulación de Escenarios")
   simulacion_externa = st.sidebar.checkbox(
       "Activar Modo Simulación Externa", value=False
   )
 
-  # CAMBIO v2.0: caché de sesión por (atleta_id, prueba)
-  # Antes: query a marcas_historicas en CADA rerun del sidebar.
-  # Ahora: query solo cuando cambia el atleta o la prueba.
+  # Los sliders usarán fallback (m_wr derivados) — ver §8.
   db_t0, db_T0, db_t_pb, db_T_pb = None, None, None, None
-  try:
-    id_atleta_sel = st.session_state.get("nadador_seleccionado_id")
-    cache_key_hist = f"_hist_sidebar_{id_atleta_sel}_{titulo_grafico}"
-
-    if id_atleta_sel and titulo_grafico and not titulo_grafico.startswith("---"):
-      # Cache key depende de (atleta, prueba) para que se invalide solo
-      if cache_key_hist not in st.session_state:
-        datos_historicos = get_marcas_historicas(
-            usuario_id=id_atleta_sel, prueba=titulo_grafico
-        )
-        if datos_historicos:
-          df_tmp = pd.DataFrame(datos_historicos).rename(
-              columns={
-                  "edad": "Edad",
-                  "tiempo": "Tiempo",
-                  "nota": "Evento / Fecha",
-              }
-          )
-          t0_i, T0_i, t_pb_i, T_pb_i = procesar_mejor_marca_historica(df_tmp)
-          st.session_state[cache_key_hist] = {
-              "df": df_tmp,
-              "t0": t0_i,
-              "T0": T0_i,
-              "t_pb": t_pb_i,
-              "T_pb": T_pb_i,
-          }
-        else:
-          st.session_state[cache_key_hist] = None
-
-      cache_data = st.session_state.get(cache_key_hist)
-      if cache_data:
-        df_procesado = cache_data["df"]
-        db_t0 = cache_data["t0"]
-        db_T0 = cache_data["T0"]
-        db_t_pb = cache_data["t_pb"]
-        db_T_pb = cache_data["T_pb"]
-  except Exception as e_hist:
-    print(f"[sidebar §7] Error cargando historial: {e_hist}")
-
   inputs_bloqueados = not simulacion_externa
 
   val_t0 = db_t0 if (db_t0 is not None) else 10.0
@@ -709,6 +686,12 @@ def renderizar_sidebar_completo():
   st.sidebar.subheader(
       "📐 Parámetros de Límites y PB " + ("🔓" if simulacion_externa else "🔒")
   )
+
+  if not simulacion_externa:
+      st.sidebar.caption(
+          "🔒 Valores referenciales (fallback). "
+          "El cálculo real desde el historial se muestra en el gráfico."
+      )
 
   t0 = st.sidebar.number_input(
       "1. Edad Start (t0):",
@@ -857,8 +840,6 @@ def renderizar_sidebar_completo():
         " nacionales e internacionales.*"
     )
 
-# === FIN PARTE 2/3 ===
-# NO GUARDES AÚN — FALTA LA PARTE 3/3 (el return final)
 
   # -------------------------------------------------------------
   # 11. RETORNO DE DATOS EMPAQUETADOS
@@ -900,4 +881,4 @@ def renderizar_sidebar_completo():
       "m_wr": m_wr,
   }
 
-# === FIN DEL ARCHIVO views_sidebar.py (v2.0) ===
+# === FIN DEL ARCHIVO views_sidebar.py (v2.2) ===
