@@ -1,6 +1,16 @@
 # =============================================================================
-# views_sidebar.py — v2.2 (Fase 2: refactorización incremental)
+# views_sidebar.py — v2.3 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.2:
+#   [F2-5] Re-scope: sliders graph-only movidos a tab Gráfico
+#     - §5: checkbox modo_equipo + checkbox simulacion_externa (§7) →
+#       radio único: Individual | Equipo | Simulación (mutuamente excluyente)
+#     - §7: eliminado checkbox simulacion_externa (deriva del radio en §5)
+#     - §9: eliminado selectbox tipo_vista + slider zoom condicional
+#     - §10: eliminado contenedor_sliders (factor_h + t_intermedia)
+#     - §11: eliminadas claves del dict: factor_h, t_intermedia, tipo_vista,
+#       edad_min_zoom, edad_max_zoom (sin consumidores fuera del gráfico)
+#
 # CAMBIOS vs v2.1:
 #   [F2-1] Carga de historial y cálculo de PB movidos al gráfico:
 #     - §7: eliminado get_marcas_historicas() + procesar_mejor_marca_historica()
@@ -453,14 +463,37 @@ def renderizar_sidebar_completo():
   # -------------------------------------------------------------
   # 5. ANÁLISIS COLECTIVO (MODO EQUIPO)
   # -------------------------------------------------------------
+  # [F2-5] Radio único: modo de visualización (mutuamente excluyente)
+  # Reemplaza los 2 checkboxes (modo_equipo §5 + simulacion_externa §7).
+  # Elimina ambigüedad: antes ambos podían estar activos y "equipo" ganaba
+  # silenciosamente (if/elif en el gráfico).
+  # Opciones visibles por rol:
+  # - Head Coach / Admin / Entrenador: Individual | Equipo | Simulación
+  # - Nadador: Individual | Simulación
   if rol_activo in ["Head Coach", "Administrador", "Entrenador"]:
-    spc()
-    st.sidebar.subheader("👥 Análisis Colectivo")
-    modo_equipo = st.sidebar.checkbox(
-        "Activar Comparativa de Equipo", value=False
-    )
+    opciones_modo_viz = [
+        "Individual (con historial)",
+        "Equipo (comparativa)",
+        "Simulación externa",
+    ]
+  else:
+    opciones_modo_viz = [
+        "Individual (con historial)",
+        "Simulación externa",
+    ]
 
-    if modo_equipo:
+  spc()
+  st.sidebar.subheader("🎛️ Modo de visualización")
+  modo_visualizacion = st.sidebar.radio(
+      "Seleccione el modo:",
+      options=opciones_modo_viz,
+      index=0,
+      key="sb_modo_visualizacion",
+  )
+  modo_equipo = (modo_visualizacion == "Equipo (comparativa)")
+  simulacion_externa = (modo_visualizacion == "Simulación externa")
+
+  if modo_equipo:
       spc()
       st.sidebar.subheader("🔍 Filtros de Segmentación de Equipo")
       filtro_genero = st.sidebar.radio(
@@ -650,12 +683,8 @@ def renderizar_sidebar_completo():
   # Ahora: los sliders usan fallback derivado de m_wr; el gráfico carga
   # el historial solo cuando realmente lo necesita (modo individual, no
   # simulación).
-  spc()
-  st.sidebar.subheader("🚨 Simulación de Escenarios")
-  simulacion_externa = st.sidebar.checkbox(
-      "Activar Modo Simulación Externa", value=False
-  )
-
+  # [F2-5] Simulación externa gestionada por el radio de §5 (modo_visualizacion).
+  # El checkbox fue eliminado. simulacion_externa ahora se deriva del radio.
   # Los sliders usarán fallback (m_wr derivados) — ver §8.
   db_t0, db_T0, db_t_pb, db_T_pb = None, None, None, None
   inputs_bloqueados = not simulacion_externa
@@ -757,80 +786,28 @@ def renderizar_sidebar_completo():
   st.session_state["tpb_segundos"] = T_pb
 
   # -------------------------------------------------------------
-  # 9. CONTROLES DE VISTA
+  # 9. [F2-5] Controles de vista movidos a tab Gráfico
   # -------------------------------------------------------------
-  tipo_vista = st.sidebar.selectbox(
-      "Enfoque del Gráfico",
-      ["Macro (Historial Completo)", "Micro (Ventana Anual)"],
-  )
-
-  if tipo_vista == "Micro (Ventana Anual)":
-    usuario_id = st.session_state.get("nadador_seleccionado_id")
-    user = get_usuario_por_id(usuario_id) if usuario_id else None
-
-    if user and user.get("fecha_nacimiento"):
-      birth_date = datetime.date.fromisoformat(
-          str(user["fecha_nacimiento"])[:10]
-      )
-      min_date = birth_date + timedelta(days=int(float(t0) * 365.25))
-      max_date = birth_date + timedelta(days=int(float(t_peak) * 365.25))
-
-      año_actual = datetime.date.today().year
-      if año_actual < min_date.year:
-        año_actual = min_date.year
-      elif año_actual > max_date.year:
-        año_actual = max_date.year
-
-      default_start = max(min_date, datetime.date(año_actual, 1, 1))
-      default_end = min(max_date, datetime.date(año_actual, 12, 31))
-
-      rango_fechas = st.sidebar.slider(
-          "🔎 Rango de la Ventana (Fechas)",
-          min_value=min_date,
-          max_value=max_date,
-          value=(default_start, default_end),
-          step=timedelta(days=1),
-          format="DD/MM/YYYY",
-      )
-
-      edad_min_zoom = (rango_fechas[0] - birth_date).days / 365.25
-      edad_max_zoom = (rango_fechas[1] - birth_date).days / 365.25
-    else:
-      limite_inf_abs = float(t0)
-      limite_sup_abs = float(t_peak)
-      rango_def_min = max(limite_inf_abs, min(float(t_pb), limite_sup_abs))
-      rango_def_max = min(rango_def_min + 1.0, limite_sup_abs)
-
-      edad_min_zoom, edad_max_zoom = st.sidebar.slider(
-          "🔎 Rango de la Ventana (Edad)",
-          min_value=limite_inf_abs,
-          max_value=limite_sup_abs,
-          value=(rango_def_min, rango_def_max),
-          step=0.1,
-          format="%.2f años",
-      )
-
+  # tipo_vista + zoom condicional (edad_min_zoom / edad_max_zoom) se
+  # movieron al fragment _bloque_grafico_fragment() de views_tab_grafico.py.
+  # El sidebar no gestiona vista ni zoom (solo el gráfico los necesita).
+  #
+  # (Bloque de código del zoom eliminado — era ~45 líneas de lógica
+  # condicional + slider. Ahora vive en el fragment.)
+  tipo_vista = "Macro (Historial Completo)"
+  edad_min_zoom = 10.0
+  edad_max_zoom = 25.0
+  if False:  # placeholder para preservar indentación del antiguo if-tipo-vista
+      
   # -------------------------------------------------------------
-  # 10. CONTENEDOR DE SLIDERS Y NOTA
+  # 10. [F2-5] Sliders h y t_intermedia movidos a tab Gráfico
   # -------------------------------------------------------------
-  with contenedor_sliders:
-    spc()
-    st.markdown("**⏱️ Rapidez de Deriva e Intervalo**")
-
-    factor_h = st.slider(
-        "Factor ajustable de rapidez de deriva (h):",
-        min_value=0.1,
-        max_value=1.0,
-        value=0.35,
-        step=0.05,
-    )
-    t_intermedia = st.slider(
-        "Consultar Edad Intermedia:",
-        min_value=float(t0),
-        max_value=float(t_peak),
-        value=float(round((t0 + t_peak) / 2, 1)),
-        step=0.1,
-    )
+  # factor_h y t_intermedia se movieron al fragment del gráfico
+  # (_bloque_grafico_fragment en views_tab_grafico.py).
+  # Defaults para el dict de retorno (no consumidos — solo se mantienen
+  # por compatibilidad estructural del dict):
+  factor_h = 0.35
+  t_intermedia = float(round((t0 + t_peak) / 2, 1)) if t_peak > t0 else 18.0
 
   if not modo_equipo and rol_activo == "Nadador":
     st.sidebar.markdown("---")
@@ -839,8 +816,6 @@ def renderizar_sidebar_completo():
         " marcas, asistir a campeonatos y optar por becas universitarias"
         " nacionales e internacionales.*"
     )
-
-
   # -------------------------------------------------------------
   # 11. RETORNO DE DATOS EMPAQUETADOS
   # -------------------------------------------------------------
@@ -867,11 +842,9 @@ def renderizar_sidebar_completo():
       "T_target": T_target,
       "t_pb": t_pb,
       "T_pb": T_pb,
-      "tipo_vista": tipo_vista,
-      "edad_min_zoom": edad_min_zoom,
-      "edad_max_zoom": edad_max_zoom,
-      "factor_h": factor_h,
-      "t_intermedia": t_intermedia,
+      # [F2-5] Eliminadas: tipo_vista, edad_min_zoom, edad_max_zoom,
+      # factor_h, t_intermedia. Ahora el gráfico gestiona estos con
+      # sliders inline + fragment.
       "df_procesado": df_procesado,
       "m_ano": m_ano,
       "m_panam_b": m_panam_b,
@@ -881,4 +854,4 @@ def renderizar_sidebar_completo():
       "m_wr": m_wr,
   }
 
-# === FIN DEL ARCHIVO views_sidebar.py (v2.2) ===
+# === FIN DEL ARCHIVO views_sidebar.py (v2.3) ===
