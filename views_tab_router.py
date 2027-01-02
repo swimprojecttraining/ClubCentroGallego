@@ -1,9 +1,12 @@
 # =============================================================================
-# views_tab_router.py — v2.0 (Fase 1: refactorización incremental)
+# views_tab_router.py — v2.1 (Fase 1: refactorización incremental)
 # =============================================================================
-# Última actualización: 2026-10-12
-#
+# Última actualización: 2027-01-02
+# 
 # CHANGELOG:
+# [F2-23] Renombrado archivo views_tab_entrenador.py → views_tab_minimas.py
+#         Función renderizar_tab_entrenador → renderizar_tab_minimas
+#         Motivo: nombre "entrenador" era engañoso (panel exclusivo HC/Admin)
 #   v2.0 (2026-10-12) — Refactorización Fase 1:
 #     16a — Verificación de sesión activa antes de renderizar.
 #     16b — Filtro en session_state.update() para proteger claves críticas.
@@ -32,7 +35,7 @@ from views_sidebar import renderizar_sidebar_completo
 from views_tab_asignaciones import renderizar_tab_asignaciones
 from views_tab_calendario import renderizar_tab_calendario
 from views_tab_club import renderizar_tab_club
-from views_tab_entrenador import renderizar_tab_entrenador
+from views_tab_minimas import renderizar_tab_minimas
 from views_tab_grafico import renderizar_tab_grafico
 from views_tab_importar import renderizar_tab_importar
 from views_tab_marcas import renderizar_tab_marcas
@@ -200,7 +203,7 @@ def mostrar_vista_enrutador():
             tab_reportes,
             tab_marcas,
             tab_importar,
-            tab_entrenador,
+            tab_minimas,
             tab_asignaciones,
             tab_calendario,
         ) = st.tabs([
@@ -234,7 +237,7 @@ def mostrar_vista_enrutador():
             with tab_importar:
                 renderizar_tab_importar()
             with tab_entrenador:
-                renderizar_tab_entrenador()
+                renderizar_tab_minimas()
             with tab_asignaciones:
                 renderizar_tab_asignaciones()
 
@@ -244,4 +247,4 @@ def mostrar_vista_enrutador():
     # [F1-16c] Estilos del router (una sola vez, al final)
     aplicar_estilos_router()
 
-# === FIN DEL ARCHIVO views_tab_router.py (v2.0) ===
+# === FIN DEL ARCHIVO views_tab_router.py (v2.1) ===
