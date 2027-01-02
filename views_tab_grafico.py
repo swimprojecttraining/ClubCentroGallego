@@ -1,6 +1,16 @@
 # =============================================================================
-# views_tab_grafico.py — v2.7 (Fase 2: refactorización incremental)
+# views_tab_grafico.py — v2.8 (Fase 2: refactorización incremental)
 # =============================================================================
+# CAMBIOS vs v2.7:
+#   [F2-5 fix3] Tracking de contexto por (atleta, prueba, bounds):
+#     - t_intermedia: resetea a midpoint(t0, t_peak) al cambiar atleta,
+#       prueba o bounds (antes solo usuario_id -> no reseteaba al cambiar
+#       de prueba).
+#     - zoom Micro (fechas): tracking ampliado incluyendo prueba, min_date,
+#       max_date, default_start/end -> resetea a año actual al cambiar
+#       prueba/atleta o bounds. Antes podía quedar "toda la carrera".
+#     - zoom Micro (edad fallback): tracking ampliado idem.
+#
 # CAMBIOS vs v2.6:
 #   [F2-5 fix2] Layout Opción B + t_intermedia en equipo:
 #     - Individual Macro: 3 cols (h, t_int, vista) — sin cambios
@@ -205,11 +215,21 @@ def _bloque_grafico_fragment(
                 help="Rapidez de la deriva post-PB. Mayor = curva desciende más rápido.",
             )
         with col_t:
-            # Tracking por atleta: si cambia, resetear a default_t_int
-            _tint_atleta = st.session_state.get("graf_t_int_atleta_id")
-            if _tint_atleta != usuario_id or "graf_t_int" not in st.session_state:
+            # [F2-5 fix3] Tracking por (atleta, prueba, t0, t_peak):
+            # reset a default_t_int al cambiar de prueba o bounds.
+            _tint_ctx = (
+                usuario_id,
+                prueba,
+                round(t0_f, 2),
+                round(t_peak_f, 2),
+            )
+            _tint_ctx_prev = st.session_state.get("graf_t_int_ctx")
+            if (
+                _tint_ctx_prev != _tint_ctx
+                or "graf_t_int" not in st.session_state
+            ):
                 st.session_state["graf_t_int"] = default_t_int
-                st.session_state["graf_t_int_atleta_id"] = usuario_id
+                st.session_state["graf_t_int_ctx"] = _tint_ctx
             else:
                 _cur = st.session_state["graf_t_int"]
                 if _cur < t0_f + 0.2 or _cur > t_peak_f - 0.2:
@@ -256,18 +276,27 @@ def _bloque_grafico_fragment(
                     default_start = max(min_date, datetime.date(año_actual, 1, 1))
                     default_end = min(max_date, datetime.date(año_actual, 12, 31))
 
-                    # [F2-5 fix] Reset zoom a default (año actual) al cambiar
-                    # de atleta o al entrar por primera vez a Micro.
-                    _track = st.session_state.get("graf_zoom_track")
-                    _track_actual = (usuario_id, tipo_vista)
+                    # [F2-5 fix3] Tracking ampliado por (atleta, prueba, vista,
+                    # bounds, default). Resetea a "año actual" al cambiar
+                    # prueba/atleta o si cambiaron min/max/default.
+                    _zoom_ctx = (
+                        usuario_id,
+                        prueba,
+                        tipo_vista,
+                        min_date.isoformat(),
+                        max_date.isoformat(),
+                        default_start.isoformat(),
+                        default_end.isoformat(),
+                    )
+                    _zoom_ctx_prev = st.session_state.get("graf_zoom_ctx")
                     if (
-                        _track != _track_actual
+                        _zoom_ctx_prev != _zoom_ctx
                         or "graf_zoom_fechas" not in st.session_state
                     ):
                         st.session_state["graf_zoom_fechas"] = (
                             default_start, default_end,
                         )
-                        st.session_state["graf_zoom_track"] = _track_actual
+                        st.session_state["graf_zoom_ctx"] = _zoom_ctx
                     else:
                         _cur = st.session_state["graf_zoom_fechas"]
                         if not (
@@ -297,17 +326,27 @@ def _bloque_grafico_fragment(
                     )
                     rango_def_max = min(rango_def_min + 1.0, limite_sup_abs)
 
-                    # [F2-5 fix] Reset zoom por edad (fallback sin fecha_nac).
-                    _track_edad = st.session_state.get("graf_zoom_edad_track")
-                    _track_actual_edad = (usuario_id, tipo_vista)
+                    # [F2-5 fix3] Tracking ampliado para zoom fallback por edad.
+                    _zoom_edad_ctx = (
+                        usuario_id,
+                        prueba,
+                        tipo_vista,
+                        round(limite_inf_abs, 2),
+                        round(limite_sup_abs, 2),
+                        round(rango_def_min, 2),
+                        round(rango_def_max, 2),
+                    )
+                    _zoom_edad_ctx_prev = st.session_state.get(
+                        "graf_zoom_edad_ctx"
+                    )
                     if (
-                        _track_edad != _track_actual_edad
+                        _zoom_edad_ctx_prev != _zoom_edad_ctx
                         or "graf_zoom_edad" not in st.session_state
                     ):
                         st.session_state["graf_zoom_edad"] = (
                             rango_def_min, rango_def_max,
                         )
-                        st.session_state["graf_zoom_edad_track"] = _track_actual_edad
+                        st.session_state["graf_zoom_edad_ctx"] = _zoom_edad_ctx
                     else:
                         _cur = st.session_state["graf_zoom_edad"]
                         if not (
@@ -343,10 +382,19 @@ def _bloque_grafico_fragment(
                 help="Rapidez de la deriva post-PB. Mayor = curva desciende más rápido.",
             )
         with col2:
-            _tint_atleta = st.session_state.get("graf_t_int_atleta_id")
-            if _tint_atleta != usuario_id or "graf_t_int" not in st.session_state:
+            _tint_ctx = (
+                usuario_id,
+                prueba,
+                round(t0_f, 2),
+                round(t_peak_f, 2),
+            )
+            _tint_ctx_prev = st.session_state.get("graf_t_int_ctx")
+            if (
+                _tint_ctx_prev != _tint_ctx
+                or "graf_t_int" not in st.session_state
+            ):
                 st.session_state["graf_t_int"] = default_t_int
-                st.session_state["graf_t_int_atleta_id"] = usuario_id
+                st.session_state["graf_t_int_ctx"] = _tint_ctx
             else:
                 _cur = st.session_state["graf_t_int"]
                 if _cur < t0_f + 0.2 or _cur > t_peak_f - 0.2:
@@ -1110,4 +1158,4 @@ def renderizar_tab_grafico(datos_sidebar):
         t0=t0, T0=T0, t_pb=t_pb, T_pb=T_pb,
     )
 
-# === FIN DEL ARCHIVO views_tab_grafico.py (v2.7) ===
+# === FIN DEL ARCHIVO views_tab_grafico.py (v2.8) ===
